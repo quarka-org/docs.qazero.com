@@ -45,10 +45,10 @@ rules and shapes you must follow.
 
 ## 2. The two endpoints you will use
 
-- `GET  /wp-json/qa-platform/guide` — returns this file, the two YAML
+- `GET  /index.php?rest_route=/qa-platform/guide` — returns this file, the two YAML
   specs, available tracking_ids, and feature flags. Call this **first**
   so you know what is currently supported.
-- `POST /wp-json/qa-platform/query` — accepts a QAL query in the JSON body
+- `POST /index.php?rest_route=/qa-platform/query` — accepts a QAL query in the JSON body
   and returns rows.
 
 All other endpoints are out of scope for AI use.

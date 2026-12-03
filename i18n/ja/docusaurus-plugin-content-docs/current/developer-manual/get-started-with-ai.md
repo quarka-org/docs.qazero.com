@@ -28,8 +28,8 @@ QA ZERO API は **AI 時代の利用** を前提に設計されています。�
 
 ## あなたが触る3つのもの
 
-1. **`GET /wp-json/qa-platform/guide`** — AI がこのサーバーに対してクエリを組み立てるのに必要なものが全部返ります。現在の機械可読仕様、`since` タグ付きの機能フラグ、クエリ可能な `tracking_id` の一覧。**最初に必ずここを呼んでください。**
-2. **`POST /wp-json/qa-platform/query`** — JSON ボディで QAL クエリを受け取り、行データを返します。
+1. **`GET /index.php?rest_route=/qa-platform/guide`** — AI がこのサーバーに対してクエリを組み立てるのに必要なものが全部返ります。現在の機械可読仕様、`since` タグ付きの機能フラグ、クエリ可能な `tracking_id` の一覧。**最初に必ずここを呼んでください。**
+2. **`POST /index.php?rest_route=/qa-platform/query`** — JSON ボディで QAL クエリを受け取り、行データを返します。
 3. **現行 API バージョンの `ai/` サブディレクトリ。** 簡潔な `README.md` と、2本の YAML 仕様書 (`materials.yaml`, `qal-validation.yaml`) が入っています。これは `/guide` が配信しているものと同じ内容なので、認証なしでプレビューできます。 [AI Instructions](./for-ai/) を参照してください。
 
 このマニュアルの他のページは全部、**なぜこの3つがこの形をしているか** を人間に伝えるためにあります。

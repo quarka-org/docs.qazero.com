@@ -24,6 +24,8 @@ WordPress user management screen.
 
 The credential is a pair: `(username, application_password)`.
 
+On sites using Wordfence, application passwords are disabled by default. In Wordfence → All Options → Brute Force Protection, uncheck "Disable WordPress application passwords" before creating one.
+
 ## Sending credentials
 
 Both endpoints accept the standard WordPress Basic Auth header:
@@ -39,7 +41,7 @@ Most HTTP clients set this automatically if you pass the
 
 ```bash
 curl -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
-  "https://example.com/wp-json/qa-platform/guide?version=2025-10-20"
+  "https://example.com/index.php?rest_route=/qa-platform/guide&version=2025-10-20"
 ```
 
 Note the spaces in the application password are part of the
@@ -50,7 +52,7 @@ password — do **not** strip them.
 ```python
 import requests
 r = requests.get(
-    "https://example.com/wp-json/qa-platform/guide",
+    "https://example.com/index.php?rest_route=/qa-platform/guide",
     params={"version": "2025-10-20"},
     auth=("admin", "xxxx xxxx xxxx xxxx xxxx xxxx"),
 )
@@ -61,7 +63,7 @@ r = requests.get(
 ```js
 const auth = Buffer.from("admin:xxxx xxxx xxxx xxxx xxxx xxxx").toString("base64");
 const res = await fetch(
-  "https://example.com/wp-json/qa-platform/guide?version=2025-10-20",
+  "https://example.com/index.php?rest_route=/qa-platform/guide&version=2025-10-20",
   { headers: { Authorization: `Basic ${auth}` } }
 );
 ```

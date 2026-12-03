@@ -4,14 +4,14 @@ title: POST /query
 sidebar_position: 4
 ---
 
-# `POST /wp-json/qa-platform/query`
+# `POST /index.php?rest_route=/qa-platform/query`
 
 実行エンドポイント。QAL クエリを JSON ボディで送ると、行データが返ります。
 
 ## リクエスト
 
 ```
-POST /wp-json/qa-platform/query?version=2026-05-11
+POST /index.php?rest_route=/qa-platform/query&version=2026-05-11
 Authorization: Basic <base64 user:app_password>
 Content-Type: application/json
 ```

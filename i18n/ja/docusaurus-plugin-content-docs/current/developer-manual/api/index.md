@@ -12,8 +12,10 @@ QA ZERO REST API を使うと、QA ZERO の分析データにプログラムか�
 
 **ベース URL:**
 ```
-/wp-json/qa-platform/
+/index.php?rest_route=/qa-platform/
 ```
+
+`/wp-json/qa-platform/…` の形は、WordPress のパーマリンクを「基本」以外にしているサイトで使えます。
 
 **利用可能なエンドポイント:**
 - `/qa-platform/guide` - API ドキュメントとサーバー情報を取得
@@ -122,7 +124,7 @@ WordPress でアプリケーションパスワードを作成します。
 
 ```bash
 curl -u "username:your_app_password" \
-  "https://your-site.com/wp-json/qa-platform/guide?version=2026-05-11"
+  "https://your-site.com/index.php?rest_route=/qa-platform/guide&version=2026-05-11"
 ```
 
 ### 3. 最初のクエリの実行
@@ -150,7 +152,7 @@ curl -X POST \
       "limit": 10
     }
   }' \
-  "https://your-site.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://your-site.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 ---

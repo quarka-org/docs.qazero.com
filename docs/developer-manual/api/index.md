@@ -12,8 +12,10 @@ The QA ZERO REST API enables programmatic access to QA ZERO analytics data. Quer
 
 **Base URL:**
 ```
-/wp-json/qa-platform/
+/index.php?rest_route=/qa-platform/
 ```
+
+The `/wp-json/qa-platform/…` form can be used on sites whose WordPress permalink setting is anything other than "Plain".
 
 **Available Endpoints:**
 - `/qa-platform/guide` - Retrieve API documentation and server information
@@ -122,7 +124,7 @@ Create an Application Password in WordPress:
 
 ```bash
 curl -u "username:your_app_password" \
-  "https://your-site.com/wp-json/qa-platform/guide?version=2026-05-11"
+  "https://your-site.com/index.php?rest_route=/qa-platform/guide&version=2026-05-11"
 ```
 
 ### 3. Run Your First Query
@@ -150,7 +152,7 @@ curl -X POST \
       "limit": 10
     }
   }' \
-  "https://your-site.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://your-site.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 ---

@@ -12,7 +12,7 @@ sidebar_position: 6
 
 ```bash
 curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
-  "https://example.com/wp-json/qa-platform/guide?version=2026-05-11" \
+  "https://example.com/index.php?rest_route=/qa-platform/guide&version=2026-05-11" \
   | jq .
 ```
 
@@ -45,7 +45,7 @@ curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
     },
     "result": { "use": "top_pages", "limit": 10 }
   }' \
-  "https://example.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 ## 3. 1ページのソース別トラフィック
@@ -72,7 +72,7 @@ curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
     },
     "result": { "use": "one_page", "limit": 20 }
   }' \
-  "https://example.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 ## 4. 一番レイジクリックが多いページ
@@ -102,7 +102,7 @@ curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
     },
     "result": { "use": "rage", "limit": 20 }
   }' \
-  "https://example.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 ## 5. 特定ページに来る GSC クエリ
@@ -128,7 +128,7 @@ curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
     },
     "result": { "use": "top_queries", "limit": 25 }
   }' \
-  "https://example.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 ## 6. 今週のコンバージョン件数
@@ -149,7 +149,7 @@ curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
     },
     "result": { "use": "conversions", "count_only": true }
   }' \
-  "https://example.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 レスポンスは行セットではなく、スカラーのカウントになります。

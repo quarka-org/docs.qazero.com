@@ -79,7 +79,7 @@ clients — pin `?version=2026-05-11` when you want the new behavior.
 
 ```bash
 curl -u "username:password" \
-  "https://your-site.com/wp-json/qa-platform/guide?version=2026-05-11"
+  "https://your-site.com/index.php?rest_route=/qa-platform/guide&version=2026-05-11"
 ```
 
 Response includes:
