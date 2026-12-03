@@ -4,7 +4,7 @@ title: POST /query
 sidebar_position: 4
 ---
 
-# `POST /wp-json/qa-platform/query`
+# `POST /index.php?rest_route=/qa-platform/query`
 
 The execution endpoint. Submit a QAL query in the JSON body and
 receive rows back.
@@ -12,7 +12,7 @@ receive rows back.
 ## Request
 
 ```
-POST /wp-json/qa-platform/query?version=2025-10-20
+POST /index.php?rest_route=/qa-platform/query&version=2025-10-20
 Authorization: Basic <base64 user:app_password>
 Content-Type: application/json
 ```

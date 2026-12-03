@@ -6,14 +6,14 @@ last_updated: 2026-11-02
 api_update: 2026-11-02
 ---
 
-# `GET /wp-json/qa-platform/guide`
+# `GET /index.php?rest_route=/qa-platform/guide`
 
 ディスカバリエンドポイント。新しいクライアントセッションのたびに **最初に** 呼んでください。このサーバーに対して QAL クエリを組み立てるのに必要なものをすべて返します: バージョンと update メタデータ、(`since` タグ付き) 機能フラグ、認証ユーザーがクエリ可能な tracking_id 一覧、サイトごとのゴール定義、現在有効な機械可読仕様書。
 
 ## リクエスト
 
 ```
-GET /wp-json/qa-platform/guide?version=2025-10-20
+GET /index.php?rest_route=/qa-platform/guide&version=2025-10-20
 Authorization: Basic <base64 user:app_password>
 ```
 

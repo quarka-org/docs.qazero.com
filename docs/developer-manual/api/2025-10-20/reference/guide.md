@@ -6,7 +6,7 @@ last_updated: 2026-11-02
 api_update: 2026-11-02
 ---
 
-# `GET /wp-json/qa-platform/guide`
+# `GET /index.php?rest_route=/qa-platform/guide`
 
 The discovery endpoint. Call this **first**, on every new client
 session. It returns everything a client needs to build a correct
@@ -18,7 +18,7 @@ definitions, and the live machine-readable spec.
 ## Request
 
 ```
-GET /wp-json/qa-platform/guide?version=2025-10-20
+GET /index.php?rest_route=/qa-platform/guide&version=2025-10-20
 Authorization: Basic <base64 user:app_password>
 ```
 

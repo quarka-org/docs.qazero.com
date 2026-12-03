@@ -55,7 +55,7 @@ Developer manual:
 - Integrations / MCP:  https://docs.qazero.com/docs/developer-manual/integrations/mcp
 
 Live endpoints & specs:
-- Guide endpoint (live):    /wp-json/qa-platform/guide   (also /guide)
+- Guide endpoint (live):    /index.php?rest_route=/qa-platform/guide   (also /guide)
 - Materials spec:           for-ai/materials.yaml
 - QAL validation spec:      qal-validation.yaml
 - Materials explorer (UI):  https://docs.qazero.com/tools/materials-explorer/

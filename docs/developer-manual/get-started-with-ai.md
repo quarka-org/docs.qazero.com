@@ -39,11 +39,11 @@ operate it responsibly, on any server, for anyone who has a website.**
 
 ## The three things you will touch
 
-1. **`GET /wp-json/qa-platform/guide`** — returns everything an AI needs
+1. **`GET /index.php?rest_route=/qa-platform/guide`** — returns everything an AI needs
    to build a query against this server: the live machine-readable
    spec, feature flags with `since` dates, and the list of
    `tracking_id`s you can query. **Call this first.**
-2. **`POST /wp-json/qa-platform/query`** — accepts a QAL query in the
+2. **`POST /index.php?rest_route=/qa-platform/query`** — accepts a QAL query in the
    JSON body and returns rows.
 3. **The [`for-ai/`](./for-ai/) section.** It contains a concise
    instruction set plus the machine-readable `materials.yaml`, alongside

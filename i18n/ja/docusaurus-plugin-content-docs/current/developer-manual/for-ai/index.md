@@ -37,8 +37,8 @@ audience: ai
 
 ## 2. 使うことになる2つのエンドポイント
 
-- `GET  /wp-json/qa-platform/guide` — このファイル、2本の YAML 仕様書、使える tracking_id、機能フラグを返す。何が現在サポートされているかを知るために **最初に** 呼びます。
-- `POST /wp-json/qa-platform/query` — JSON ボディで QAL クエリを受け取り、行を返す。
+- `GET  /index.php?rest_route=/qa-platform/guide` — このファイル、2本の YAML 仕様書、使える tracking_id、機能フラグを返す。何が現在サポートされているかを知るために **最初に** 呼びます。
+- `POST /index.php?rest_route=/qa-platform/query` — JSON ボディで QAL クエリを受け取り、行を返す。
 
 他のエンドポイントは AI 用途の対象外です。
 

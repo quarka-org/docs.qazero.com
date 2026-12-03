@@ -14,7 +14,7 @@ and the application password with your own.
 
 ```bash
 curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
-  "https://example.com/wp-json/qa-platform/guide?version=2026-05-11" \
+  "https://example.com/index.php?rest_route=/qa-platform/guide&version=2026-05-11" \
   | jq .
 ```
 
@@ -47,7 +47,7 @@ curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
     },
     "result": { "use": "top_pages", "limit": 10 }
   }' \
-  "https://example.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 ## 3. Traffic by source for a single page
@@ -74,7 +74,7 @@ curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
     },
     "result": { "use": "one_page", "limit": 20 }
   }' \
-  "https://example.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 ## 4. Pages with the most rage clicks
@@ -104,7 +104,7 @@ curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
     },
     "result": { "use": "rage", "limit": 20 }
   }' \
-  "https://example.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 ## 5. GSC queries driving clicks to a specific page
@@ -130,7 +130,7 @@ curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
     },
     "result": { "use": "top_queries", "limit": 25 }
   }' \
-  "https://example.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 ## 6. Count conversions this week
@@ -151,7 +151,7 @@ curl -s -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
     },
     "result": { "use": "conversions", "count_only": true }
   }' \
-  "https://example.com/wp-json/qa-platform/query?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/query&version=2026-05-11"
 ```
 
 The response will be a scalar count, not a row set.

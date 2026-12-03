@@ -18,6 +18,8 @@ QA ZERO の両エンドポイント (`/guide`, `/query`) は **WordPress アプ�
 
 認証情報は `(username, application_password)` のペアになります。
 
+Wordfence を使っているサイトでは、初期設定でアプリケーションパスワードが無効になっています。Wordfence の「すべてのオプション → ブルートフォース保護」で「WordPress のアプリケーションパスワードを無効化」のチェックを外してから発行してください。
+
 ## 認証情報の送信
 
 両エンドポイントは標準の WordPress Basic Auth ヘッダを受け付けます。
@@ -32,7 +34,7 @@ Authorization: Basic base64(username:application_password)
 
 ```bash
 curl -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
-  "https://example.com/wp-json/qa-platform/guide?version=2026-05-11"
+  "https://example.com/index.php?rest_route=/qa-platform/guide&version=2026-05-11"
 ```
 
 アプリケーションパスワードに含まれる空白はパスワードの一部です — 削除しないでください。
@@ -42,7 +44,7 @@ curl -u "admin:xxxx xxxx xxxx xxxx xxxx xxxx" \
 ```python
 import requests
 r = requests.get(
-    "https://example.com/wp-json/qa-platform/guide",
+    "https://example.com/index.php?rest_route=/qa-platform/guide",
     params={"version": "2026-05-11"},
     auth=("admin", "xxxx xxxx xxxx xxxx xxxx xxxx"),
 )
@@ -53,7 +55,7 @@ r = requests.get(
 ```js
 const auth = Buffer.from("admin:xxxx xxxx xxxx xxxx xxxx xxxx").toString("base64");
 const res = await fetch(
-  "https://example.com/wp-json/qa-platform/guide?version=2026-05-11",
+  "https://example.com/index.php?rest_route=/qa-platform/guide&version=2026-05-11",
   { headers: { Authorization: `Basic ${auth}` } }
 );
 ```
