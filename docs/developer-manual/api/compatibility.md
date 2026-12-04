@@ -20,7 +20,7 @@ Or call the `/guide` endpoint to see your `plugin_version`.
 
 | Plugin Version | Compatible API Versions | Status | Notes |
 |----------------|------------------------|--------|-------|
-| **3.0.0.0+** | 2026-05-11, 2025-10-20 | ✅ Current | Both versions ship in the same plugin; pick via `?version=` |
+| **3.0.0.0+** | 2026-05-11, 2025-10-20 | ✅ Current | Both versions ship in the same plugin; pick via `&version=` |
 | 2.x.x.x | - | ❌ Unsupported | API not available |
 
 ---
@@ -40,7 +40,7 @@ Or call the `/guide` endpoint to see your `plugin_version`.
 
 Existing client code that does **not** rely on join-side `calc` reads
 identically against both versions. No migration is required for those
-clients — pin `?version=2026-05-11` when you want the new behavior.
+clients — pin `&version=2026-05-11` when you want the new behavior.
 
 ---
 

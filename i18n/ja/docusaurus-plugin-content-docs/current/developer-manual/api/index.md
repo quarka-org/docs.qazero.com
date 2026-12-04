@@ -15,7 +15,7 @@ QA ZERO REST API を使うと、QA ZERO の分析データにプログラムか�
 /index.php?rest_route=/qa-platform/
 ```
 
-`/wp-json/qa-platform/…` の形は、WordPress のパーマリンクを「基本」以外にしているサイトで使えます。
+`/wp-json/qa-platform/…` の形は、WordPress のパーマリンクを「基本」以外にしているサイトで使えます。この形では、バージョンは `?version=` で付けます（例 `/wp-json/qa-platform/guide?version=2026-05-11`）。`&version=` は `index.php?rest_route=` の形のときだけです。
 
 **利用可能なエンドポイント:**
 - `/qa-platform/guide` - API ドキュメントとサーバー情報を取得
@@ -50,7 +50,7 @@ GitHub のアプローチに倣い、API の自然な進化を表現するため
 任意のエンドポイントに `version` クエリパラメーターを追加します。
 
 ```
-GET /qa-platform/guide?version=2026-05-11
+GET /index.php?rest_route=/qa-platform/guide&version=2026-05-11
 ```
 
 ### デフォルトの挙動（QA ZERO）
@@ -59,9 +59,9 @@ GET /qa-platform/guide?version=2026-05-11
 
 **例:**
 ```
-GET /qa-platform/query
+GET /index.php?rest_route=/qa-platform/query
 # 最も古い安定バージョンを使用します（現在は 2025-10-20）。
-# 現行リリースを明示的に選ぶ場合は ?version=2026-05-11 を指定してください。
+# 現行リリースを明示的に選ぶ場合は &version=2026-05-11 を指定してください。
 ```
 
 **なぜ最も古いバージョンなのか？** QA ZERO はシステム連携のための信頼できるデータウェアハウスとして機能し、新機能よりも安定性を優先します。
@@ -176,7 +176,7 @@ curl -X POST \
 
 新しいバージョンがリリースされても、既存のクエリはそのまま動作し続けます。
 
-1. **既存のクエリ**: `?version=2026-05-11` を使い続けます
+1. **既存のクエリ**: `&version=2026-05-11` を使い続けます
 2. **新機能**: 新しいバージョンパラメーターでテストします
 3. **段階的な移行**: クエリを 1 つずつ更新していきます
 4. **強制アップグレードなし**: 古いバージョンは 24 ヶ月以上サポートされます

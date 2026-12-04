@@ -14,7 +14,7 @@ and "my client breaks every quarter".
 
 | Tier           | Format       | Changes when                          | Where you see it                   |
 |----------------|--------------|---------------------------------------|------------------------------------|
-| **`version`**  | `YYYY-MM-DD` | A breaking change to the API shape.   | The URL (`?version=2025-10-20`).   |
+| **`version`**  | `YYYY-MM-DD` | A breaking change to the API shape.   | The URL (`&version=2025-10-20`).   |
 | **`update`**   | `YYYY-MM-DD` | Any non-breaking addition within a version. | `api_update` in `/guide` response, `QAHM_API_UPDATE` in the plugin. |
 
 - `version` is the **stable contract**. It is the thing you pin in
@@ -29,7 +29,7 @@ and "my client breaks every quarter".
 
 A typical AI client on startup:
 
-1. Call `/guide?version=2025-10-20`.
+1. Call `/guide` with `&version=2025-10-20`.
 2. Record `api_update` from the response.
 3. Record the `features_detail` map (features with per-entry
    `since` tags).

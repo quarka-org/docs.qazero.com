@@ -56,7 +56,7 @@ All other endpoints are out of scope for AI use.
 ## 3. Version vs. update
 
 - **`version`** (`YYYY-MM-DD`) — changes only on breaking changes. Pin it
-  in the URL: `?version=2026-05-11`.
+  in the URL: `&version=2026-05-11`.
 - **`update`** (`YYYY-MM-DD`) — bumps on non-breaking additions within a
   version. Returned as `api_update` in the `/guide` response.
 - Each feature or field may carry a `since: YYYY-MM-DD` tag. If

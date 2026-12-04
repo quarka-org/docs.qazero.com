@@ -48,7 +48,7 @@ QA ZERO API は **AI 時代の利用** を前提に設計されています。�
 
 QA ZERO は **2層バージョニング** を使います。短くまとめると:
 
-- **`version`** (`YYYY-MM-DD`) — URL に pin する (`?version=2025-10-20`)。破壊的変更のときだけ変わる。
+- **`version`** (`YYYY-MM-DD`) — URL に pin する (`&version=2025-10-20`)。破壊的変更のときだけ変わる。
 - **`update`** (`YYYY-MM-DD`) — 同一バージョン内の非破壊追加で bump。実行時に `/guide.api_update` から読んで、いま話している相手のサーバーで何が使えるかを判定する。
 
 詳しくは [バージョニングの考え方](./concepts/versioning.md) を参照。
