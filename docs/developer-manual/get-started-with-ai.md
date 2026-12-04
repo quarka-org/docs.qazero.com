@@ -76,7 +76,7 @@ errors with working examples.
 QA ZERO uses **two-tier versioning**. The short version:
 
 - **`version`** (`YYYY-MM-DD`) — pinned in the URL
-  (`?version=2025-10-20`). Only changes on breaking revisions.
+  (`&version=2025-10-20`). Only changes on breaking revisions.
 - **`update`** (`YYYY-MM-DD`) — bumps on any non-breaking addition
   within a version. Read this from `/guide.api_update` at runtime
   to decide which features are live on the server you are talking to.

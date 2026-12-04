@@ -6,7 +6,7 @@ QA ZERO API uses a **two-layer versioning scheme**. Understanding this is the mo
 
 | Layer | Format | Changes when… | Visibility |
 |-------|--------|---------------|------------|
-| **Version** | `YYYY-MM-DD` | **Only on breaking changes.** Response shape, required fields, semantics change. | Appears in the URL (`?version=2025-10-20`) and in the directory name (`/developer-manual/api/2025-10-20/`). Supported for **24 months** after release. |
+| **Version** | `YYYY-MM-DD` | **Only on breaking changes.** Response shape, required fields, semantics change. | Appears in the URL (`&version=2025-10-20`) and in the directory name (`/developer-manual/api/2025-10-20/`). Supported for **24 months** after release. |
 | **Update** (`api_update`) | `YYYY-MM-DD` | Any backward-compatible addition — new material, new filter operator, new calc function, new `features` flag, new optional field. | Lives **inside** a version. Returned by `/guide` as the `api_update` field. Does **not** change the URL or directory name. |
 
 **Canonical name:** "Version `2025-10-20`, update `2026-04-11`" — this is how we refer to a specific API revision in tickets, commits, and release notes.

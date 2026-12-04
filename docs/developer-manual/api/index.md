@@ -50,7 +50,7 @@ Following GitHub's approach, we use dates (YYYY-MM-DD) to represent natural API 
 Add the `version` query parameter to any endpoint:
 
 ```
-GET /qa-platform/guide?version=2026-05-11
+GET /index.php?rest_route=/qa-platform/guide&version=2026-05-11
 ```
 
 ### Default Behavior (QA ZERO)
@@ -59,9 +59,9 @@ If the `version` parameter is omitted, QA ZERO uses the **oldest stable version*
 
 **Example:**
 ```
-GET /qa-platform/query
+GET /index.php?rest_route=/qa-platform/query
 # Uses the oldest stable version (currently 2025-10-20).
-# Pin ?version=2026-05-11 explicitly to opt into the current release.
+# Pin &version=2026-05-11 explicitly to opt into the current release.
 ```
 
 **Why oldest version?** QA ZERO acts as a reliable data warehouse for system integrations, prioritizing stability over new features.
@@ -176,7 +176,7 @@ curl -X POST \
 
 When a new version is released, your existing queries continue to work:
 
-1. **Existing queries**: Keep using `?version=2026-05-11`
+1. **Existing queries**: Keep using `&version=2026-05-11`
 2. **New features**: Test with new version parameter
 3. **Gradual migration**: Update queries one at a time
 4. **No forced upgrades**: Old versions supported for 24+ months

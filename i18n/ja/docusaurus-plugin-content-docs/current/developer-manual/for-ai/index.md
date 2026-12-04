@@ -44,7 +44,7 @@ audience: ai
 
 ## 3. Version と update
 
-- **`version`** (`YYYY-MM-DD`) — 破壊的変更時だけ変わる。URL に pin する: `?version=2026-05-11`。
+- **`version`** (`YYYY-MM-DD`) — 破壊的変更時だけ変わる。URL に pin する: `&version=2026-05-11`。
 - **`update`** (`YYYY-MM-DD`) — 同一バージョン内の非破壊追加で bump。`/guide` レスポンスに `api_update` として返される。
 - 各機能・各フィールドは `since: YYYY-MM-DD` タグを持てます。`since > client.known_update` なら、サーバーでその機能がまだ存在しない可能性があるので **フォールバック** すること。エラーにしない。
 
