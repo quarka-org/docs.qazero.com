@@ -15,7 +15,7 @@ QA ZERO REST API を使うと、QA ZERO の分析データにプログラムか�
 /index.php?rest_route=/qa-platform/
 ```
 
-`/wp-json/qa-platform/…` の形は、WordPress のパーマリンクを「基本」以外にしているサイトで使えます。
+`/wp-json/qa-platform/…` の形は、WordPress のパーマリンクを「基本」以外にしているサイトで使えます。この形では、バージョンは `?version=` で付けます（例 `/wp-json/qa-platform/guide?version=2026-05-11`）。`&version=` は `index.php?rest_route=` の形のときだけです。
 
 **利用可能なエンドポイント:**
 - `/qa-platform/guide` - API ドキュメントとサーバー情報を取得

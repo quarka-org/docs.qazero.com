@@ -15,7 +15,7 @@ The QA ZERO REST API enables programmatic access to QA ZERO analytics data. Quer
 /index.php?rest_route=/qa-platform/
 ```
 
-The `/wp-json/qa-platform/…` form can be used on sites whose WordPress permalink setting is anything other than "Plain".
+The `/wp-json/qa-platform/…` form can be used on sites whose WordPress permalink setting is anything other than "Plain". In that form, add the version with `?version=` (for example `/wp-json/qa-platform/guide?version=2026-05-11`); `&version=` is only for the `index.php?rest_route=` form.
 
 **Available Endpoints:**
 - `/qa-platform/guide` - Retrieve API documentation and server information
