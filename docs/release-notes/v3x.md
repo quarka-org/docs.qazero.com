@@ -2,6 +2,44 @@
 
 *The date shown is a reference. The actual timing may vary depending on the environment.*  
 
+
+## 3.3.0.0 — 2026-12-14
+
+### New features
+
+- **Redesigned dashboard**  
+  See your site's traffic, month-to-date results, and end-of-month projections in one place.
+
+- **Save AI Assistant results as HTML reports**  
+  Assistants that support report export can save their results as HTML files.
+
+- **Dedicated menu for AI Reports**  
+  Open AI Reports directly from the sidebar. You can customize the prompts used to generate reports for each site.
+
+### Improvements and fixes
+
+- **Expanded analysis options for AI Assistants**  
+  Supported assistants can break down results by day of the week, time of day, or acquisition channel, filter by page URL or title, and use a date range selected in advance.
+
+- **Measurement settings consolidated under Settings → Measurement**  
+  Review settings such as cookie usage and how visitors are counted. You can also configure which sites can count visits from the same person as visits from a single visitor.
+
+- **Choose which dataLayer events and fields to record**  
+  WordPress administrators on the QA ZERO installation can specify which event names and fields to record under Settings → Measurement → Optional settings.
+
+- **Updated new and returning visitor detection and acquisition channel classification**  
+  Traffic from generative AI services now appears under **AI Referral**. Report figures may differ before and after the update because of these changes.
+
+- **Improved heatmap display**  
+  Fixed an issue that caused heatmaps to keep expanding vertically on phones and tablets. You can also copy a Live View URL and open it in another browser.
+
+- **Redesigned date range picker**  
+  The selected date range takes effect when you click **Apply**.
+
+- Additional security, display, and data processing improvements and fixes.
+
+---
+
 ## 3.2.1.1 / 3.2.0.1 — 2026-11-02
 
 ### Security fixes
