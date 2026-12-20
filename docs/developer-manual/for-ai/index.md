@@ -47,7 +47,10 @@ rules and shapes you must follow.
 
 - `GET  /index.php?rest_route=/qa-platform/guide` — returns this file, the two YAML
   specs, available tracking_ids, and feature flags. Call this **first**
-  so you know what is currently supported.
+  so you know what is currently supported. Its `materials.yaml` section
+  is a compact catalogue (one line per column). Add `&full=1` only if you
+  need the full server manifest with storage details; you do not need it
+  to write queries. **Since:** 2026-12-20 · QA ZERO 3.4.0.0
 - `POST /index.php?rest_route=/qa-platform/query` — accepts a QAL query in the JSON body
   and returns rows.
 
@@ -125,7 +128,7 @@ Consult `qal-validation.yaml` for the authoritative shape of each clause
 
 ### 4.2 Common pitfalls
 
-These five mistakes account for almost all first-try failures. If your
+These mistakes account for almost all first-try failures. If your
 query is rejected, check these before anything else:
 
 1. **The POST body must wrap the query in `{"qal": ...}`.** The
@@ -149,6 +152,12 @@ query is rejected, check these before anything else:
    `by` (required string), `order` (`"asc"` or `"desc"`, required), and
    `top` (optional positive integer — use this to cap rows instead of
    `result.limit` for top-N queries).
+6. **`filter` only sees the `from` material's columns.** Filtering on a
+   column of the material you `join` returns `E_FILTER_INVALID`. Filter in
+   a view whose `from` owns the column, then join that view (§8.2).
+7. **A view whose `from` is another view cannot have `filter`.** This
+   returns `E_FILTER_ON_VIEW_CHAIN`. Put the filter in the source view.
+   There is no filtering after aggregation (no SQL `HAVING`).
 
 ## 5. Rules you must follow
 
@@ -210,17 +219,68 @@ bookkeeping. **If you are tempted to JOIN on a column not listed in
 
 ## 8. Filter, calc, sort — the safe surface
 
-- `filter` accepts a flat object of `{column: value}` or
-  `{column: {op: value}}`. No free-form SQL. No raw expressions.
+### 8.1 One column per condition
+
+- `filter` accepts a flat object of `{column: [values]}` (a set) or
+  `{column: {op: value}}` (an operator such as `eq`, `neq`, `gt`,
+  `between`, `contains`, `prefix`). No free-form SQL. No raw expressions.
+- Each condition looks at **one column**: a set of values or a range.
+  There is no condition over two columns at once.
+- All conditions in one view are combined with **AND**.
+- String matching is **exact and case-sensitive**, including `contains`
+  and `prefix`: `"ja"` and `"JA"` are different values. Use the values as
+  they appear in the data.
+
+### 8.2 Conditions on two materials: build views in order
+
+You cannot AND conditions across materials inside one view (§4.2 items 6
+and 7). Build the result step by step instead: filter in the view that
+owns the column, then join that view from the next one.
+
+```json
+"make": {
+  "pc_pvs": {
+    "from": ["allpv"],
+    "keep": ["allpv.pv_id", "allpv.url"],
+    "filter": {"device_type": ["PC"]}
+  },
+  "pc_clicks": {
+    "from": ["click_event"],
+    "keep": ["pc_pvs.url"],
+    "join": {"with": "pc_pvs",
+             "on": [{"left": "click_event.pv_id", "right": "pc_pvs.pv_id"}],
+             "if not match": "drop"},
+    "calc": {"clicks": "COUNT(click_event.pv_id)"},
+    "add":  ["clicks"],
+    "sort": {"by": "clicks", "order": "desc", "top": 10}
+  }
+}
+```
+
+Clicks on PC page views, by URL. `"if not match": "drop"` keeps only the
+clicks whose page view passed the first view's filter.
+
+### 8.3 OR across columns: split the query
+
+"A and B, or C" over different columns cannot be written as one `filter`.
+Send one query per branch and combine the results on your side. An OR
+within one column is just a set: `{"device_type": ["PC", "tablet"]}`.
+
+### 8.4 calc, sort, result
+
 - `calc` supports a whitelisted set of functions. Check
   `qal-validation.yaml` for the current list. Do not invent function
   names.
-- `sort` takes a list of `{column, direction}` entries. Direction is
-  `asc` or `desc`, nothing else.
+- `keep` + `calc` groups rows by the `keep` columns: one output row per
+  distinct combination of the kept values.
+- `sort` is an object `{by, order, top?}`. `by` is the column to sort
+  on (must exist in `keep` or `add`), `order` is `asc` or `desc`
+  (nothing else), and the optional `top` caps row count after sorting.
+  See `qal-validation.yaml` for the authoritative schema.
 - `result.limit` caps row count. `result.count_only: true` returns only
   a scalar count and ignores `limit`.
 
-### 8.1 `calc` and column declaration (since 2026-05-11)
+### 8.5 `calc` and column declaration (since 2026-05-11)
 
 The `material.column` reference inside any `calc` expression is itself
 the declaration of that column. The executor fetches the column from
@@ -268,7 +328,7 @@ in `/guide`: if it is `false` or absent, fall back to placing the
 column on the `from` side or migrate the integration to the
 `2026-05-11` server.
 
-### 8.2 `join.on.left` / `join.on.right` rules (since 2026-05-11)
+### 8.6 `join.on.left` / `join.on.right` rules (since 2026-05-11)
 
 `on.left` and `on.right` are pinpoint-scope validated:
 
@@ -284,7 +344,39 @@ On failure, `E_INVALID_JOIN` includes structured `details` with
 [Errors](../api/2026-05-11/reference/errors.md) for the exact response shape and
 worked examples.
 
-## 9. What **not** to do
+## 9. Labels: channel and goals
+
+`allpv.channel` and `is_goal_N` (and the `goal_N` materials) are labels,
+not recorded facts. They are computed from the site's **current**
+definitions (channel rules, goal settings). When an administrator changes
+a definition, past periods are counted again under the new one.
+
+- Filter by `channel` instead of rebuilding channels yourself from
+  `utm_source` / `utm_medium`. Your own rules would drift from the site's.
+- `is_goal_N` can be filtered only with the value 1. Several `is_goal_N`
+  keys in one filter mean "achieved all of them". For "any of them", keep
+  the `is_goal_N` columns and combine on your side, or send one query per
+  goal (§8.3).
+
+## 10. Heavy queries
+
+- **To count, use `calc` and receive the counts.** Do not fetch raw rows
+  and count them yourself: rows are capped at 50,000 (`result.limit`), so
+  the count silently stops there. For a single number use
+  `result.count_only: true`.
+- **Fetch once.** If you need the same period and filter several times,
+  fetch it once and split it on your side.
+- **Queries that link rows to each other are expensive**: unique users
+  across months, funnels, retention, page paths. They need every row of
+  the period. Keep the period short, and check first whether a `goal_N`
+  or `summary_*` material already answers the question.
+- **People in both periods: use three counts, not rows.** Count
+  `COUNTUNIQUE(allpv.reader_id)` for period A, for period B, and for one
+  query spanning both. People in both = A + B − (the query spanning both).
+  `reader_id` does not reset between months. Fetching `reader_id` rows
+  and matching them yourself stops silently at 50,000 rows.
+
+## 11. What **not** to do
 
 - Do not try to write SQL. There is no SQL layer exposed.
 - Do not fetch data through any URL not listed in §2.
@@ -297,7 +389,7 @@ worked examples.
 - Do not translate user intent directly to a query without first
   verifying the target material exists.
 
-## 10. If you are unsure
+## 12. If you are unsure
 
 Prefer to **ask the user** over guessing. One well-formed question to
 the user is cheaper than three rejected queries. This API is designed

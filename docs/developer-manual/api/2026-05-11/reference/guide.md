@@ -2,8 +2,8 @@
 id: reference-guide-2026-05-11
 title: GET /guide
 sidebar_position: 3
-last_updated: 2026-11-02
-api_update: 2026-11-02
+last_updated: 2026-12-20
+api_update: 2026-12-20
 ---
 
 # `GET /index.php?rest_route=/qa-platform/guide`
@@ -27,6 +27,7 @@ Authorization: Basic <base64 user:app_password>
 | Parameter | Type   | Required | Description                                               |
 |-----------|--------|----------|-----------------------------------------------------------|
 | `version` | string | no       | API version. Defaults to the latest installed on server. Use `latest` or a `YYYY-MM-DD` string. |
+| `full`    | boolean | no      | `1` returns the full server manifest as the `materials.yaml` section. Without it the section is a compact catalogue (one line per column), which is all you need to write queries. **Since:** 2026-12-20 · QA ZERO 3.4.0.0 (`features.guide_compact_materials`) |
 
 ## Response shape
 
@@ -234,6 +235,18 @@ server serves always matches the plugin version installed on it, by
 construction. `documentation.source` is a convenience URL pointing at
 the human-readable mirror of those same files on docs.qazero.com; it is
 not fetched by the endpoint.
+
+### Compact `materials.yaml` section
+
+**Since:** 2026-12-20 · QA ZERO 3.4.0.0 (`features.guide_compact_materials`)
+
+By default the `materials.yaml` section is a compact catalogue built
+from the same manifest: per material, `since`, `supports_all`, `join`,
+and one line per column with its `since`, notes, search hints and value
+labels. Storage details (physical columns, decoders) are left out. This
+roughly halves the `/guide` response. Add `&full=1` to get the full
+manifest; you do not need it to write queries. The full manifest is
+also published at [`materials.yaml`](../../../for-ai/materials.yaml).
 
 If you maintain a long-lived client cache of the spec, key it on the
 server's `api_update` (and `version`): when `api_update` advances, the
