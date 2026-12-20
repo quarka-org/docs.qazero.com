@@ -18,7 +18,8 @@ api_update: 2026-12-20
 - ✅ **`/guide` の `materials.yaml` の節をコンパクトに** — 1列1行（since、説明、検索のヒント、値のラベル）で、保存の詳しい形は外した。`/guide` のレスポンスはおよそ半分。manifest 全文は `&full=1` で取れる。[`GET /guide`](./reference/guide.md) を参照。**Since:** 2026-12-20 · QA ZERO 3.4.0.0
 - ✅ **AI Instructions にクエリの書き方の決まり** — 1つの条件は1列、2つのマテリアルにまたがる条件はビューを順に組む、列をまたぐ OR はクエリを分ける、ラベル（`channel`、`is_goal_N`）、重いクエリ（`calc` で数える、2つの期間に来た人は A + B − 両方）。[For AI](../../for-ai/index.md) を参照。
 - ✅ **カラムの説明** — `allpv.language`（小文字2文字）、`allpv.reader_id`（月をまたいでもリセットされない）、`click_event.is_external`（`1` = 別ドメインへのリンク）、`allpv.channel` のチャネル名。`allpv.hour` / `allpv.weekday` の絞り込みは時間の範囲に直され、`count_only` も速いまま。
-- ✅ **`features.guide_compact_materials`** を `/guide` で報告（[`qal-validation.yaml`](./qal-validation.yaml) を参照）。`filter` のスキーマで、集合の値に数を書けることを明記した（サーバーは前から受け付けていた）。
+- ✅ **`/guide` の `sites[].traffic`** — 直近 28 日の 1 日あたりの PV とセッションの平均。クエリの前に、生の行が 50,000 行の上限を超えそうかを見積もれる（`allpv` の行数 ≒ PV × 日数）。夜間の集計から読む。まだデータが無いサイトは `null`。[`GET /guide` › traffic](./reference/guide.md#traffic) を参照。**Since:** 2026-12-20 · QA ZERO 3.4.0.0（T154）
+- ✅ **`features.guide_compact_materials`** と **`features.guide_site_traffic`** を `/guide` で報告（[`qal-validation.yaml`](./qal-validation.yaml) を参照）。`filter` のスキーマで、集合の値に数を書けることを明記した（サーバーは前から受け付けていた）。
 
 **変更:**
 - 🔧 **`allpv.channel` の絞り込みを検査する** — チャネル名の一覧に無い名前（大文字小文字の違い・書き間違い・文字列でない値）、配列でない `in`、配列を渡した `eq`、`gt` / `gte` / `lt` / `lte` / `between`、空文字や文字列でない `contains` / `prefix` は `E_FILTER_INVALID` になる。エラーに正しい名前の一覧が入る。[`allpv` › channel](../materials/allpv.md#channel) を参照。**Since:** 2026-12-20 · QA ZERO 3.4.0.0
