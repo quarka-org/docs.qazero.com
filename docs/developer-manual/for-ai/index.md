@@ -362,19 +362,24 @@ a definition, past periods are counted again under the new one.
 
 - **To count, use `calc` and receive the counts.** Do not fetch raw rows
   and count them yourself: rows are capped at 50,000 (`result.limit`), so
-  the count silently stops there. For a single number use
-  `result.count_only: true`.
+  the count silently stops there. To get only the number of rows (page
+  views, clicks) use `result.count_only: true`. It counts result rows,
+  so it is not for a `calc` value such as `COUNTUNIQUE`: read the `calc`
+  column instead.
 - **Fetch once.** If you need the same period and filter several times,
   fetch it once and split it on your side.
 - **Queries that link rows to each other are expensive**: unique users
   across months, funnels, retention, page paths. They need every row of
   the period. Keep the period short, and check first whether a `goal_N`
   or `summary_*` material already answers the question.
-- **People in both periods: use three counts, not rows.** Count
-  `COUNTUNIQUE(allpv.reader_id)` for period A, for period B, and for one
-  query spanning both. People in both = A + B − (the query spanning both).
-  `reader_id` does not reset between months. Fetching `reader_id` rows
-  and matching them yourself stops silently at 50,000 rows.
+- **People in two back-to-back periods: use three counts, not rows.**
+  Count `COUNTUNIQUE(allpv.reader_id)` for period A, for period B, and
+  for one query spanning both. People in both = A + B − (the query
+  spanning both). This works only when B starts where A ends: for
+  periods with a gap (January and March) the spanning query also counts
+  the gap. `reader_id` does not reset between months. Fetching
+  `reader_id` rows and matching them yourself stops silently at 50,000
+  rows.
 
 ## 11. What **not** to do
 
