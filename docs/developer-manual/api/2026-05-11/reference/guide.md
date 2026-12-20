@@ -52,6 +52,8 @@ Authorization: Basic <base64 user:app_password>
     "material_month_bucket": true,
     "material_hour_weekday_bucket": true,
     "material_channel_column": true,
+    "guide_compact_materials": true,
+    "guide_site_traffic":    true,
     "sample":                false,
     "include_count":         false,
     "return_file":           false,
@@ -73,6 +75,8 @@ Authorization: Basic <base64 user:app_password>
     "material_month_bucket": { "enabled": true, "since": "2026-08-05" },
     "material_hour_weekday_bucket": { "enabled": true, "since": "2026-11-02" },
     "material_channel_column": { "enabled": true, "since": "2026-11-02" },
+    "guide_compact_materials": { "enabled": true, "since": "2026-12-20" },
+    "guide_site_traffic":    { "enabled": true, "since": "2026-12-20" },
     "sample":                { "enabled": false },
     "include_count":         { "enabled": false },
     "return_file":           { "enabled": false },
@@ -105,6 +109,12 @@ Authorization: Basic <base64 user:app_password>
           "material": "events.newsletter_signup",
           "columns": { "plan": "string" }
         }
+      },
+      "traffic": {
+        "avg_daily_pv": 1850,
+        "avg_daily_sessions": 960,
+        "days": 28,
+        "through": "2026-12-19"
       }
     }
   ],
@@ -152,6 +162,7 @@ Authorization: Basic <base64 user:app_password>
 | `sites[]`               | One entry per tracking_id the authenticated user can access.           |
 | `sites[].goals[]`       | Per-site goal definitions — the mapping from `goal_N` material to the goal it represents. |
 | `sites[].observed_events` | **Since 2026-05-11.** Tenant-specific dataLayer schema observed for this site. Present only when `datalayer_observed_events` is enabled. See [`observed_events`](#observed-events) below. |
+| `sites[].traffic`       | **Since 2026-12-20 · QA ZERO 3.4.0.0.** Rough traffic size of the site (average page views and sessions per day). Present only when `guide_site_traffic` is enabled. See [`traffic`](#traffic) below. |
 | `documentation.source`  | URL of the human-readable mirror of the served spec on docs.qazero.com. The spec itself is in `documentation.sections`. |
 | `documentation.sections`| Live spec served to AI clients. `README.md` is markdown; the two `.yaml` files are the authoritative schema. |
 
@@ -185,6 +196,27 @@ Servers reporting `features.materials_supports_all = true` (i.e.
 on every material. Older servers may omit the flag entirely; in that
 case treat its absence as "unknown — try the query and handle the
 error."
+
+### `traffic` — rough traffic size of a site {#traffic}
+
+**Since:** 2026-12-20 · QA ZERO 3.4.0.0 (`features.guide_site_traffic`)
+
+Use it to estimate, before you query, whether raw rows would pass the
+50,000-row cap (`result.limit`). `allpv` rows ≒ `avg_daily_pv` × days in
+your period; landing rows (`pv eq 1`) ≒ `avg_daily_sessions` × days. If
+that goes past 50,000, count with `calc` or split the period.
+
+| Field                | Meaning |
+|----------------------|---------|
+| `avg_daily_pv`       | Average page views per day over the window. |
+| `avg_daily_sessions` | Average sessions per day over the window. |
+| `days`               | Days in the window (up to 28). |
+| `through`            | Last day of the window (`YYYY-MM-DD`, site clock). |
+
+The window is the last 28 days up to the most recent day the nightly
+batch has summarised. It is a rough guide, not an exact count. `traffic`
+is `null` for a site with no data yet. The `all` entry carries the same
+shape for the cross-site aggregate.
 
 ### `observed_events` — per-site dataLayer schema {#observed-events}
 

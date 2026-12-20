@@ -205,6 +205,9 @@ features:
   # T152 (#2238): /guide の materials セクションを書く側向けの一覧（1列1行）にした。フルの manifest は
   # /guide?full=1。README に絞り込みの組み立て方・ラベル・重い問い合わせの節を足した。
   guide_compact_materials: { enabled: true, since: "2026-12-20" }
+  # T154 (#2243): /guide の sites[] に traffic（直近 28 日の 1 日あたり PV・セッションの平均）を足した。
+  # 夜間の summary/days_access.php から読むだけ。生の行を取る前に 5 万行を超えそうかを見積もるため。
+  guide_site_traffic: { enabled: true, since: "2026-12-20" }
   # Not yet implemented. sample / include_count pass
   # validation but are not processed; return_file/csv/parquet likewise.
   sample:         { enabled: false }

@@ -360,6 +360,13 @@ a definition, past periods are counted again under the new one.
 
 ## 10. Heavy queries
 
+- **Estimate the row count first.** Each site in `/guide` `sites[]` has
+  `traffic`: `avg_daily_pv` and `avg_daily_sessions` over the last
+  `days` days up to `through` (`null` if there is no data yet). `allpv`
+  rows ≒ `avg_daily_pv` × days in your period; landing rows (`pv eq 1`)
+  ≒ `avg_daily_sessions` × days. If that goes past 50,000, count with
+  `calc` or split the period. It is a rough guide, not an exact count.
+  **Since:** 2026-12-20 · QA ZERO 3.4.0.0
 - **To count, use `calc` and receive the counts.** Do not fetch raw rows
   and count them yourself: rows are capped at 50,000 (`result.limit`), so
   the count silently stops there. To get only the number of rows (page
