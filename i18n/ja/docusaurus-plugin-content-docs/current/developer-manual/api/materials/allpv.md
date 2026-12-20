@@ -38,13 +38,13 @@ api_update: 2026-11-02
 簡潔さのため、以下のカラム群は省略しています。[`ai/materials.yaml`](../../for-ai/materials.yaml) に定義があります。
 
 - **流入元**: `source_id`, `medium_id`, `campaign_id`, `content_id` と生の `utm_*`。
-- **デバイス詳細**: `device_type`, `os`, `browser`, `language`, `country_code`。
+- **デバイス詳細**: `device_type`, `os`, `browser`, `language`, `country_code`。`language` はブラウザの言語の先頭2文字を小文字で（`ja`、`en`、`zh` など）。`ja-JP` や `JA` の形では入っていないので、日本語は `["ja"]` で絞ります。**Since:** 2026-12-20 · QA ZERO 3.4.0.0
 - **ブラウザビューポート**: `window_inner_width`, `window_inner_height`（uint16） — ページビュー時点のブラウザの `window.innerWidth` / `window.innerHeight` を CSS ピクセルで表します。デバイスの画面解像度ではなく *実表示コンテンツ領域* です。`0` はそのビューでソースヘッダーが欠落していたことを意味するので、実測値だけを残すには `gte: 1` でフィルターしてください。レスポンシブブレークポイントやビューポート帯の分析（タブレット帯は `between: 768, 1199`、PC 帯は `gte: 1200`）に便利です。**Since:** 2026-05-20
 - **エンゲージメント深度**: `dead_click_image_count`, `scroll_back_count`, `content_skip_count`, `exploration_count`, `depth_position`, `exit_pos`。
 - **ページ遷移**: `prev_page_id`, `next_page_id`（物理 ID）と、`prev_url`, `prev_title`, `next_url`, `next_title`（`qa_pages` から解決される仮想カラム）。**Since:** 2026-04-17
 - **ページ種別フラグ**: `is_article`, `is_product`, `is_list`, `is_form`, `is_top_page`, … ページの種類を分類する boolean フラグ群。
 - **ゴールフラグ**: `is_goal_1` から `is_goal_10` — このページビューが設定済みゴールを発火したか。
-- **他の ID**: `reader_id`, `device_id`, `version_id` 等。サンプルに出している3つ (`pv_id`, `session_id`, `page_id`) が、通常 JOIN に使うものです。
+- **他の ID**: `reader_id`, `device_id`, `version_id` 等。`reader_id` は1つのブラウザを表し、`session_id` と違って月をまたいでもリセットされません。複数の月のユニークユーザーは、期間全体で1回の `COUNTUNIQUE(allpv.reader_id)` で数えます。**Since:** 2026-12-20 · QA ZERO 3.4.0.0 サンプルに出している3つ (`pv_id`, `session_id`, `page_id`) が、通常 JOIN に使うものです。
 
 ## 時間バケット: `month`、`hour`、`weekday` {#time-buckets}
 
@@ -58,7 +58,7 @@ QAL にはタイムスタンプを月・時間帯・曜日に丸める関数が�
 
 - **サイト時計で算出します。** 3本ともサイト自身の時計（WordPress のタイムゾーン）で算出します。`time.tz` はこれらの値を変えません。`time.tz` が決めるのは、どの日のファイルを読むかだけです。
 - **夏時間（DST）。** 時間帯は壁時計の時刻で数えます。秋の夏時間の終了日は `hour = 1` に2時間分のアクセスが入り、春の開始日は `hour = 2` が0件になります。GA4 も同じ数え方です。
-- **先に `time` で絞ります。** これらのカラムは `keep` で使う前提です。これらのカラムでの絞り込みは全行を復号した後のポストフィルターになるため遅くなります。期間は `time` で絞り、物理カラム（`source_id`、`medium_id`、`is_newuser` など）の `filter` で先に絞ってから、バケットを `keep` に入れてください。絞り込みの無い12ヶ月分のクエリは、これらのカラムを使うかどうかに関係なく重くなります。
+- **絞り込み。** `keep` に入れてまとめるか、値の集合で絞ります：`{"hour": [9, 10, 11]}`、`{"weekday": [0, 6]}`（土日）。サーバーはこの絞り込みを、行を読む前に時間の範囲に直すので、`count_only` も速いままです。**Since:** 2026-12-20 · QA ZERO 3.4.0.0 期間そのものは `time` で絞ります。
 - **整数のみです。** `hour` と `weekday` は整数なので、`prefix` と `contains` は効きません。
 - **ゼロ埋めせず、並び順も保証しません。** ページビューの無い時間帯・曜日は行が出ません。行は初出順で返るので、時刻順・曜日順にするにはバケットのカラムで `sort` を指定してください。
 - **ラベルはクライアント側で付けます。** `weekday` は数値を返します。「日」「月」… への対応づけはクライアント側で行ってください。
@@ -87,7 +87,7 @@ QAL にはタイムスタンプを月・時間帯・曜日に丸める関数が�
 - **値。** 16種の固定の英語名のどれかです: `"Direct"`、`"Organic Search"`、`"Paid Search"`、`"Organic Social"`、`"Paid Social"`、`"Organic Video"`、`"Paid Video"`、`"Organic Shopping"`、`"Paid Shopping"`、`"Display"`、`"Paid Other"`、`"Email"`、`"Affiliates"`、`"Referral"`、`"AI Referral"`、`"Unassigned"`。判定できない行は `"Unassigned"` になり、`null` にはなりません（JOIN の右側で左に一致しない行は、他の右側カラムと同じく `null` になります）。表示ラベルの翻訳はクライアント側で行い、知らない値は「その他」として扱ってください。
 - **読み出し時に判定します。** 値は保存されていません。サイトの *現在の* チャネルルール（カスタムチャネルを含む）で算出します。ルールを変えると、過去期間の数字も次のクエリから変わります。集客画面と同じ挙動です。
 - **セッション数の数え方。** 各ページビューは、そのセッションの流入元で判定されます。ページビュー数ではなくセッション数を数えるには、着地 PV（`pv` `eq` `1`）で絞ってください。
-- **先に絞ります。** `channel` での絞り込みは全行を復号した後のポストフィルターなので遅く、`count_only` のクエリも遅くなります。`time` と物理カラム（`source_id`、`medium_id`、`is_newuser` など）で先に絞ってください。特定の参照元1つだけを見るなら、`channel` より `source_domain` の filter のほうが速く動きます。
+- **このカラムで絞ります。** `{"channel": ["Organic Search"]}` のようにチャネル名で絞り、`utm_source` / `utm_medium` からチャネルを組み立て直さないでください。そのほうが、サイト自身のチャネルのルールと数字がそろいます。**Since:** 2026-12-20 · QA ZERO 3.4.0.0
 - チャネルルールを読み込めない場合、`channel` を要求したクエリは、全行を `Direct` / `Unassigned` として返すのではなく `E_DEPENDENCY_NOT_AVAILABLE` で失敗します。
 
 例 — チャネル別のセッション数:

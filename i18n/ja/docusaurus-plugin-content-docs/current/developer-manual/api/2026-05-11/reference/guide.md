@@ -2,8 +2,8 @@
 id: reference-guide-2026-05-11
 title: GET /guide
 sidebar_position: 3
-last_updated: 2026-11-02
-api_update: 2026-11-02
+last_updated: 2026-12-20
+api_update: 2026-12-20
 ---
 
 # `GET /index.php?rest_route=/qa-platform/guide`
@@ -22,6 +22,7 @@ Authorization: Basic <base64 user:app_password>
 | パラメータ | 型     | 必須 | 説明                                                      |
 |-----------|--------|------|-----------------------------------------------------------|
 | `version` | string | いいえ | API バージョン。サーバー上の最新をデフォルトに。`latest` または `YYYY-MM-DD`。 |
+| `full`    | boolean | いいえ | `1` で、`materials.yaml` の節にサーバーの manifest 全文を返す。付けなければ節は1列1行のコンパクトなカタログで、クエリを書くにはそれで足りる。**Since:** 2026-12-20 · QA ZERO 3.4.0.0（`features.guide_compact_materials`） |
 
 ## レスポンスの形
 
@@ -200,6 +201,12 @@ materials:
 **Since:** 2026-05-11（`features.guide_local_source`）
 
 `documentation.sections` の内容（`README.md`、`materials.yaml`、`qal-validation.yaml`）は、リクエスト時に QA ZERO プラグイン同梱ファイル（`src/core/yaml/`）から直接読まれます。**GitHub 取得も、無効化すべきサーバー側キャッシュもありません** — サーバーが配信する仕様は、そのサーバーにインストールされたプラグインバージョンと構造的に必ず一致します。`documentation.source` は、同じファイル群の docs.qazero.com 上の人間向けミラーを指す便宜的な URL で、エンドポイントが取得するものではありません。
+
+### コンパクトな `materials.yaml` の節
+
+**Since:** 2026-12-20 · QA ZERO 3.4.0.0（`features.guide_compact_materials`）
+
+既定では、`materials.yaml` の節は同じ manifest から作るコンパクトなカタログです。マテリアルごとに `since`・`supports_all`・`join` と、列ごとに1行（`since`、説明、検索のヒント、値のラベル）が入ります。保存の詳しい形（物理カラム、decoder）は外しています。これで `/guide` のレスポンスはおよそ半分になります。manifest 全文が要るときは `&full=1` を付けます。クエリを書くのには要りません。全文は [`materials.yaml`](../../../for-ai/materials.yaml) にも載っています。
 
 クライアント側で仕様を長期キャッシュする場合は、サーバーの `api_update`（と `version`）をキーにしてください: `api_update` が進んだら同梱仕様が増えている可能性があるので、`/guide` を再取得してリフレッシュします。
 
