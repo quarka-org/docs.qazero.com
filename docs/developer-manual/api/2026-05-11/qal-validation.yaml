@@ -1,7 +1,7 @@
 id: qal-validation-2026-05-11
 title: QAL Validation Manifest (for Executor and AI)
 version: "2026-05-11"
-update: "2026-11-02"
+update: "2026-12-20"
 type: validation_manifest
 description: >
   Defines strict validation rules for QAL JSON execution requests.
@@ -74,11 +74,11 @@ rules:
             minItems: 0
           filter:
             type: object
-            description: "Filter conditions to apply. Keys are plain column names (not qualified). Values are either an array (IN clause) or an object with operator keys. Supported fields depend on material type: allpv (utm_source, utm_medium, utm_campaign, device_type, country_code, depth_position, deep_read, stop_max_sec, stop_max_pos, exit_pos, is_submit, dead_click_image_count, irritation_click_count, scroll_back_count, content_skip_count, exploration_count, prev_page_id, next_page_id, page_type, page_fetch_status, is_article, is_product, is_list, is_form, is_trust_info, is_faq, is_landing, is_search, is_account, is_cart, is_checkout, is_confirm, is_thanks, is_top_page, is_event, is_recipe, is_job, is_video, is_howto, is_qa_forum), gsc (search_type, keyword, ctr, position, position_weighted), ga4_age_gender (age, gender, sessions, active_users), ga4_country (country, sessions, active_users), ga4_region (region, sessions, active_users), goal_x (utm_source, utm_medium, utm_campaign, device_id, is_reject), click_event (is_external, action_id, page_id, to_url, selector, event_sec), page_version (page_id, device_id, version_no, update_date), summary_landingpage (page_id, device_id, utm_source, utm_medium, utm_campaign, is_newuser, second_page, is_QA), summary_allpage (page_id, device_id, utm_source, utm_medium, utm_campaign, is_newuser, is_QA), summary_days_access_detail (device_id, utm_source, utm_medium, utm_campaign, is_newuser, is_QA). Multiple conditions are implicitly AND. Performance hint: prefer filtering by indexed columns (e.g. search_type, keyword, page_id) over computed virtual columns (e.g. ctr, position_weighted) for large datasets."
+            description: "Filter conditions. Keys are plain column names (not qualified) of the view's 'from' material; the columns are listed in materials.yaml. Each condition is on one column: an array of values (a set, IN clause) or an object with one operator. Multiple conditions are implicitly AND. String matching is exact and case-sensitive. A column of the joined material returns E_FILTER_INVALID, and filter on a view whose 'from' is another view returns E_FILTER_ON_VIEW_CHAIN: filter in the source view, then join that view. Performance hint: prefer filtering by indexed columns (e.g. search_type, keyword, page_id) over computed virtual columns (e.g. ctr, position_weighted) for large datasets."
             additionalProperties:
               oneOf:
                 - type: array
-                  items: { type: ["string", "boolean"] }
+                  items: { type: ["string", "number", "boolean"] }
                 - type: object
                   propertyNames:
                     enum: [eq, neq, gt, gte, lt, lte, in, contains, prefix, between]
@@ -89,12 +89,12 @@ rules:
               type: string
           calc:
             type: object
-            description: "Aggregation expressions. Keys are result column names, values are expressions like 'COUNT(material.column)'."
+            description: "Aggregation expressions. Keys are result column names, values are expressions like 'COUNT(material.column)'. Rows are grouped by the keep columns: one output row per distinct combination of kept values."
             additionalProperties:
               type: string
           join:
             type: object
-            description: "Join another material or view. Requires 'with' (material/view name) and 'on' (array of {left, right} column pairs). Optional 'if not match': 'keep-left' (default) or 'drop'."
+            description: "Join another material or view. Requires 'with' (material/view name) and 'on' (array of {left, right} column pairs). 'left' is a column of this view's 'from' material; 'right' is a column of 'with': when 'with' is a view, write it as '<view>.<column>' (e.g. 'pc_pvs.pv_id'), not with the material name. Optional 'if not match': 'keep-left' (default) or 'drop'."
             properties:
               with:
                 type: string
@@ -202,6 +202,12 @@ features:
   # T144b: allpv に集客チャネル channel（文字列）を追加。値は QAHM_Channel::CHANNELS のチャネル名で、
   # 集客画面と同じ判定（QAHM_Channel::classify）。virtual 列なので Material 層で読み出し時に算出。
   material_channel_column: { enabled: true, since: "2026-11-02" }
+  # T152 (#2238): /guide の materials セクションを書く側向けの一覧（1列1行）にした。フルの manifest は
+  # /guide?full=1。README に絞り込みの組み立て方・ラベル・重い問い合わせの節を足した。
+  guide_compact_materials: { enabled: true, since: "2026-12-20" }
+  # T154 (#2243): /guide の sites[] に traffic（直近 28 日の 1 日あたり PV・セッションの平均）を足した。
+  # 夜間の summary/days_access.php から読むだけ。生の行を取る前に 5 万行を超えそうかを見積もるため。
+  guide_site_traffic: { enabled: true, since: "2026-12-20" }
   # Not yet implemented. sample / include_count pass
   # validation but are not processed; return_file/csv/parquet likewise.
   sample:         { enabled: false }

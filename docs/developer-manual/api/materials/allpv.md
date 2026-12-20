@@ -59,7 +59,9 @@ are documented in [`ai/materials.yaml`](../../for-ai/materials.yaml):
 - **Source attribution**: `source_id`, `medium_id`, `campaign_id`,
   `content_id`, plus the raw `utm_*` fields.
 - **Device details**: `device_type`, `os`, `browser`, `language`,
-  `country_code`.
+  `country_code`. `language` is the first two letters of the browser
+  language in lower case (`ja`, `en`, `zh`, …), never `ja-JP` or `JA`:
+  filter Japanese with `["ja"]`. **Since:** 2026-12-20 · QA ZERO 3.4.0.0
 - **Browser viewport**: `window_inner_width`, `window_inner_height`
   (uint16) — the browser's live `window.innerWidth` / `window.innerHeight`
   in CSS pixels at the moment of the page view: the *actual rendered
@@ -79,7 +81,10 @@ are documented in [`ai/materials.yaml`](../../for-ai/materials.yaml):
   classifying what kind of page this is.
 - **Goal flags**: `is_goal_1` through `is_goal_10` — whether this
   page view triggered a configured goal.
-- **Other IDs**: `reader_id`, `device_id`, `version_id`, etc. The
+- **Other IDs**: `reader_id`, `device_id`, `version_id`, etc.
+  `reader_id` is one browser and does not reset between months (unlike
+  `session_id`), so unique users over several months are one
+  `COUNTUNIQUE(allpv.reader_id)` over the whole period. **Since:** 2026-12-20 · QA ZERO 3.4.0.0 The
   three ID columns shown in the sample (`pv_id`, `session_id`,
   `page_id`) are the ones you will typically JOIN on.
 
@@ -102,12 +107,11 @@ virtual columns computed from `access_time` at query time. Put one in
 - **Daylight saving time.** Hours are counted on the wall clock. On the
   autumn fall-back day, `hour = 1` holds two hours of traffic; on the
   spring-forward day, `hour = 2` has no rows. GA4 counts the same way.
-- **Narrow with `time` first.** These columns are meant for `keep`.
-  Filtering on them runs as a post-filter after every row has been
-  decoded, which is slow. Narrow the period with `time`, and use
-  physical columns (`source_id`, `medium_id`, `is_newuser`, …) in
-  `filter` before adding a bucket to `keep`. A 12-month query with no
-  narrowing is heavy whether or not you use these columns.
+- **Filtering.** Put them in `keep` to group, or filter with a set of
+  values: `{"hour": [9, 10, 11]}`, `{"weekday": [0, 6]}` (weekends).
+  The server turns these filters into time ranges before reading rows,
+  and `count_only` stays fast. **Since:** 2026-12-20 · QA ZERO 3.4.0.0 Narrow the period itself
+  with `time`.
 - **Integers only.** `hour` and `weekday` are integers, so `prefix` and
   `contains` do not apply.
 - **No zero-fill, no implicit order.** An hour or weekday with no page
@@ -158,11 +162,22 @@ channel table on the QA ZERO acquisition screen, so the two agree.
 - **Counting sessions.** Each page view is classified by its session's
   traffic source. To count sessions rather than page views, filter on
   landing page views (`pv` `eq` `1`).
-- **Narrow first.** Filtering on `channel` runs as a post-filter after
-  every row has been decoded, so it is slow — and it also makes
-  `count_only` queries slow. Narrow with `time` and physical columns
-  (`source_id`, `medium_id`, `is_newuser`, …) first. For one known
-  referrer, a `source_domain` filter is faster than a `channel` filter.
+- **Filter on this column.** Filter with the channel names, e.g.
+  `{"channel": ["Organic Search"]}`, instead of rebuilding channels from
+  `utm_source` / `utm_medium` — that keeps your numbers in line with the
+  site's own channel rules. **Since:** 2026-12-20 · QA ZERO 3.4.0.0
+- **Write the names exactly.** Names must match the list above exactly,
+  including case (`"Direct"`, not `"direct"`). For several channels use
+  `in` or a list (either one matches). For all paid channels, list the
+  six names — `"Paid Search"`, `"Paid Social"`, `"Paid Video"`,
+  `"Paid Shopping"`, `"Display"`, `"Paid Other"` — rather than
+  `prefix: "Paid"`, which misses `"Display"`. Allowed operators are
+  `eq`, `neq`, `in` (or a list), `contains` and `prefix`. A name that is
+  not in the list, a value that is not a string, an empty string for
+  `contains` / `prefix`, or `gt` / `gte` / `lt` / `lte` / `between`
+  fails with `E_FILTER_INVALID`, and the error lists the valid names.
+  Before this, such filters silently returned no rows or every row.
+  **Since:** 2026-12-20 · QA ZERO 3.4.0.0
 - If the channel rules cannot be loaded, a query that asks for
   `channel` fails with `E_DEPENDENCY_NOT_AVAILABLE` instead of
   returning every row as `Direct` / `Unassigned`.

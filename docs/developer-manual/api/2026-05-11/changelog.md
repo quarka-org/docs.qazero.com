@@ -2,8 +2,8 @@
 id: changelog-2026-05-11
 title: Update History
 sidebar_position: 6
-last_updated: 2026-11-02
-api_update: 2026-11-02
+last_updated: 2026-12-20
+api_update: 2026-12-20
 ---
 
 # Update History (2026-05-11)
@@ -11,6 +11,22 @@ api_update: 2026-11-02
 This is the **Update History** for API version `2026-05-11`: one living document per version, new entries on top. Each entry is tagged with the `api_update` date that the plugin will report in its `/guide` response. Read this top-to-bottom to see how the API has grown since the initial release of this version, and match the most recent entry against your server's `api_update` to know which features are actually available to you.
 
 The entries below the **Initial Release of `2026-05-11`** section are carried over from the predecessor version `2025-10-20` for context. The breaking-change entry at the top describes the contract delta you need to know when migrating.
+
+### 2026-12-20 — `api_update: 2026-12-20` — lighter `/guide` and rules for writing queries (QA ZERO 3.4.0.0, T152)
+
+**Added:**
+- ✅ **Compact `materials.yaml` section in `/guide`** — one line per column (since, notes, search hints, value labels), without storage details. The `/guide` response is about half the size. Add `&full=1` for the full manifest. See [`GET /guide`](./reference/guide.md). **Since:** 2026-12-20 · QA ZERO 3.4.0.0
+- ✅ **Rules for writing queries in the AI Instructions** — one column per condition, conditions on two materials as views built in order, OR across columns as separate queries, labels (`channel`, `is_goal_N`), and heavy queries (count with `calc`, people in two periods as A + B − both). See [For AI](../../for-ai/index.md).
+- ✅ **Column notes** for `allpv.language` (two lower-case letters), `allpv.reader_id` (does not reset between months), `click_event.is_external` (`1` = link to another domain), and the channel names for `allpv.channel`. Filters on `allpv.hour` / `allpv.weekday` are turned into time ranges and keep `count_only` fast.
+- ✅ **`sites[].traffic` in `/guide`** — average page views and sessions per day over the last 28 days, so a client can estimate before querying whether raw rows would pass the 50,000-row cap (`allpv` rows ≒ page views × days). Read from the nightly summary; `null` for a site with no data yet. See [`GET /guide` › traffic](./reference/guide.md#traffic). **Since:** 2026-12-20 · QA ZERO 3.4.0.0 (T154)
+- ✅ **`features.guide_compact_materials`** and **`features.guide_site_traffic`** reported in `/guide` (see [`qal-validation.yaml`](./qal-validation.yaml)). The `filter` schema now lists numbers as allowed set values (the server already accepted them).
+
+**Changed:**
+- 🔧 **`allpv.channel` filters are checked** — a name that is not one of the channel names (wrong case, typo, non-string value), `in` without a list, `eq` with a list, `gt` / `gte` / `lt` / `lte` / `between`, and an empty or non-string `contains` / `prefix` now fail with `E_FILTER_INVALID`. The error lists the valid names. See [`allpv` › channel](../materials/allpv.md#channel). **Since:** 2026-12-20 · QA ZERO 3.4.0.0
+
+**Why this update is still non-breaking:**
+- Query syntax and results are unchanged. Clients that read the full manifest from `/guide` get it with `&full=1`.
+- Channel filters written with the exact names return the same rows as before. Only filters that matched no name or ignored the operator — and so returned no rows or every row — now return an error instead.
 
 ### 2026-11-02 — `api_update: 2026-11-02` — `allpv` hour-of-day, weekday, and channel columns (T144a / T144b)
 
