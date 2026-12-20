@@ -166,6 +166,18 @@ channel table on the QA ZERO acquisition screen, so the two agree.
   `{"channel": ["Organic Search"]}`, instead of rebuilding channels from
   `utm_source` / `utm_medium` — that keeps your numbers in line with the
   site's own channel rules. **Since:** 2026-12-20 · QA ZERO 3.4.0.0
+- **Write the names exactly.** Names must match the list above exactly,
+  including case (`"Direct"`, not `"direct"`). For several channels use
+  `in` or a list (either one matches). For all paid channels, list the
+  six names — `"Paid Search"`, `"Paid Social"`, `"Paid Video"`,
+  `"Paid Shopping"`, `"Display"`, `"Paid Other"` — rather than
+  `prefix: "Paid"`, which misses `"Display"`. Allowed operators are
+  `eq`, `neq`, `in` (or a list), `contains` and `prefix`. A name that is
+  not in the list, a value that is not a string, an empty string for
+  `contains` / `prefix`, or `gt` / `gte` / `lt` / `lte` / `between`
+  fails with `E_FILTER_INVALID`, and the error lists the valid names.
+  Before this, such filters silently returned no rows or every row.
+  **Since:** 2026-12-20 · QA ZERO 3.4.0.0
 - If the channel rules cannot be loaded, a query that asks for
   `channel` fails with `E_DEPENDENCY_NOT_AVAILABLE` instead of
   returning every row as `Direct` / `Unassigned`.

@@ -766,7 +766,7 @@ materials:
             status: dev
             since: "2026-11-02"
             search_hint:
-              note: "集客チャネル（文字列）。値は Direct / Organic Search / Paid Search / Organic Social / Paid Social / Organic Video / Paid Video / Organic Shopping / Paid Shopping / Display / Paid Other / Email / Affiliates / Referral / AI Referral / Unassigned（サイトがカスタムチャネルを作っていればその名前も）。集客画面のチャネル表と同じ判定（QAHM_Channel::classify）で決まる。事実の列ではなく、このサイトの現在のチャネル定義で読み出し時に評価するビューで、ルール変更（カスタムチャネルを含む）で過去期間の数字も変わる。判定できない行は Unassigned になり、null は無い。行ごとにその PV のセッション流入元で判定するので、セッション数は pv eq 1 で絞って数えること。utm_source / utm_medium から自前でチャネルを組み立てず、この列で絞ること（サイトの定義とずれないため）"
+              note: "集客チャネル（文字列）。値は Direct / Organic Search / Paid Search / Organic Social / Paid Social / Organic Video / Paid Video / Organic Shopping / Paid Shopping / Display / Paid Other / Email / Affiliates / Referral / AI Referral / Unassigned（サイトがカスタムチャネルを作っていればその名前も）。集客画面のチャネル表と同じ判定（QAHM_Channel::classify）で決まる。事実の列ではなく、このサイトの現在のチャネル定義で読み出し時に評価するビューで、ルール変更（カスタムチャネルを含む）で過去期間の数字も変わる。判定できない行は Unassigned になり、null は無い。行ごとにその PV のセッション流入元で判定するので、セッション数は pv eq 1 で絞って数えること。utm_source / utm_medium から自前でチャネルを組み立てず、この列で絞ること（サイトの定義とずれないため）。複数のチャネルは in か配列のどちらかで書く（同じ列に条件は 1 つ）。名前は大文字小文字まで上の一覧と完全一致で書く（一覧に無い名前・文字列でない値、gt / gte / lt / lte / between は E_FILTER_INVALID）。広告全部は prefix \"Paid\" でなく、Paid Search / Paid Social / Paid Video / Paid Shopping / Display / Paid Other の 6 つを in で並べる（Display は Paid で始まらない）"
           # ゴール達成フラグ（is_goal_1..10）
           # - keep: 各PVがゴールNを達成したかを0/1で返す
           # - filter: is_goal_N=1のみ対応（=0は非対応）

@@ -20,8 +20,12 @@ The entries below the **Initial Release of `2026-05-11`** section are carried ov
 - ✅ **Column notes** for `allpv.language` (two lower-case letters), `allpv.reader_id` (does not reset between months), `click_event.is_external` (`1` = link to another domain), and the channel names for `allpv.channel`. Filters on `allpv.hour` / `allpv.weekday` are turned into time ranges and keep `count_only` fast.
 - ✅ **`features.guide_compact_materials`** reported in `/guide` (see [`qal-validation.yaml`](./qal-validation.yaml)). The `filter` schema now lists numbers as allowed set values (the server already accepted them).
 
+**Changed:**
+- 🔧 **`allpv.channel` filters are checked** — a name that is not one of the channel names (wrong case, typo, non-string value), `in` without a list, `eq` with a list, `gt` / `gte` / `lt` / `lte` / `between`, and an empty or non-string `contains` / `prefix` now fail with `E_FILTER_INVALID`. The error lists the valid names. See [`allpv` › channel](../materials/allpv.md#channel). **Since:** 2026-12-20 · QA ZERO 3.4.0.0
+
 **Why this update is still non-breaking:**
 - Query syntax and results are unchanged. Clients that read the full manifest from `/guide` get it with `&full=1`.
+- Channel filters written with the exact names return the same rows as before. Only filters that matched no name or ignored the operator — and so returned no rows or every row — now return an error instead.
 
 ### 2026-11-02 — `api_update: 2026-11-02` — `allpv` hour-of-day, weekday, and channel columns (T144a / T144b)
 

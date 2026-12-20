@@ -20,8 +20,12 @@ api_update: 2026-12-20
 - ✅ **カラムの説明** — `allpv.language`（小文字2文字）、`allpv.reader_id`（月をまたいでもリセットされない）、`click_event.is_external`（`1` = 別ドメインへのリンク）、`allpv.channel` のチャネル名。`allpv.hour` / `allpv.weekday` の絞り込みは時間の範囲に直され、`count_only` も速いまま。
 - ✅ **`features.guide_compact_materials`** を `/guide` で報告（[`qal-validation.yaml`](./qal-validation.yaml) を参照）。`filter` のスキーマで、集合の値に数を書けることを明記した（サーバーは前から受け付けていた）。
 
+**変更:**
+- 🔧 **`allpv.channel` の絞り込みを検査する** — チャネル名の一覧に無い名前（大文字小文字の違い・書き間違い・文字列でない値）、配列でない `in`、配列を渡した `eq`、`gt` / `gte` / `lt` / `lte` / `between`、空文字や文字列でない `contains` / `prefix` は `E_FILTER_INVALID` になる。エラーに正しい名前の一覧が入る。[`allpv` › channel](../materials/allpv.md#channel) を参照。**Since:** 2026-12-20 · QA ZERO 3.4.0.0
+
 **それでも非破壊である理由:**
 - クエリの書き方と結果は変わらない。`/guide` から manifest 全文を読んでいたクライアントは `&full=1` で取れる。
+- 正しい名前で書いた channel の絞り込みは、前と同じ行を返す。どの名前にも当たらない、または比べ方が無視されていた（そのため 0 件か全行を返していた）絞り込みだけが、エラーを返すようになる。
 
 ### 2026-11-02 — `api_update: 2026-11-02` — `allpv` の時間帯・曜日・集客チャネルカラム（T144a / T144b）
 
