@@ -2,8 +2,8 @@
 id: changelog-2026-05-11
 title: アップデート履歴
 sidebar_position: 6
-last_updated: 2026-11-02
-api_update: 2026-11-02
+last_updated: 2026-12-20
+api_update: 2026-12-20
 ---
 
 # アップデート履歴 (2026-05-11)
@@ -11,6 +11,22 @@ api_update: 2026-11-02
 これは API バージョン `2026-05-11` の **アップデート履歴** です。バージョンごとに 1 つのリビングドキュメントを持ち、新しいエントリーを最上部に追加していきます。各エントリーには、プラグインが `/guide` レスポンスで返す `api_update` の日付をタグ付けしています。上から下へ読むことで、このバージョンの初回リリース以降の API の成長を追うことができ、最新エントリーをお使いのサーバーの `api_update` と突き合わせれば、実際にどの機能が利用可能かを把握できます。
 
 **`2026-05-11` 初回リリース** セクション以下のエントリーは、前バージョン `2025-10-20` から文脈のために引き継いだものです。最上部の破壊的変更エントリーが、`2025-10-20` から移行する際に把握すべき契約の差分を説明しています。
+
+### 2026-12-20 — `api_update: 2026-12-20` — `/guide` を軽く・クエリの書き方の決まり（QA ZERO 3.4.0.0、T152）
+
+**追加:**
+- ✅ **`/guide` の `materials.yaml` の節をコンパクトに** — 1列1行（since、説明、検索のヒント、値のラベル）で、保存の詳しい形は外した。`/guide` のレスポンスはおよそ半分。manifest 全文は `&full=1` で取れる。[`GET /guide`](./reference/guide.md) を参照。**Since:** 2026-12-20 · QA ZERO 3.4.0.0
+- ✅ **AI Instructions にクエリの書き方の決まり** — 1つの条件は1列、2つのマテリアルにまたがる条件はビューを順に組む、列をまたぐ OR はクエリを分ける、ラベル（`channel`、`is_goal_N`）、重いクエリ（`calc` で数える、2つの期間に来た人は A + B − 両方）。[For AI](../../for-ai/index.md) を参照。
+- ✅ **カラムの説明** — `allpv.language`（小文字2文字）、`allpv.reader_id`（月をまたいでもリセットされない）、`click_event.is_external`（`1` = 別ドメインへのリンク）、`allpv.channel` のチャネル名。`allpv.hour` / `allpv.weekday` の絞り込みは時間の範囲に直され、`count_only` も速いまま。
+- ✅ **`/guide` の `sites[].traffic`** — 直近 28 日の 1 日あたりの PV とセッションの平均。クエリの前に、生の行が 50,000 行の上限を超えそうかを見積もれる（`allpv` の行数 ≒ PV × 日数）。夜間の集計から読む。まだデータが無いサイトは `null`。[`GET /guide` › traffic](./reference/guide.md#traffic) を参照。**Since:** 2026-12-20 · QA ZERO 3.4.0.0（T154）
+- ✅ **`features.guide_compact_materials`** と **`features.guide_site_traffic`** を `/guide` で報告（[`qal-validation.yaml`](./qal-validation.yaml) を参照）。`filter` のスキーマで、集合の値に数を書けることを明記した（サーバーは前から受け付けていた）。
+
+**変更:**
+- 🔧 **`allpv.channel` の絞り込みを検査する** — チャネル名の一覧に無い名前（大文字小文字の違い・書き間違い・文字列でない値）、配列でない `in`、配列を渡した `eq`、`gt` / `gte` / `lt` / `lte` / `between`、空文字や文字列でない `contains` / `prefix` は `E_FILTER_INVALID` になる。エラーに正しい名前の一覧が入る。[`allpv` › channel](../materials/allpv.md#channel) を参照。**Since:** 2026-12-20 · QA ZERO 3.4.0.0
+
+**それでも非破壊である理由:**
+- クエリの書き方と結果は変わらない。`/guide` から manifest 全文を読んでいたクライアントは `&full=1` で取れる。
+- 正しい名前で書いた channel の絞り込みは、前と同じ行を返す。どの名前にも当たらない、または比べ方が無視されていた（そのため 0 件か全行を返していた）絞り込みだけが、エラーを返すようになる。
 
 ### 2026-11-02 — `api_update: 2026-11-02` — `allpv` の時間帯・曜日・集客チャネルカラム（T144a / T144b）
 

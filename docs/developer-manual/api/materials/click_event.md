@@ -62,6 +62,10 @@ Things the sample is trying to show at a glance:
   finer-grained rollups than `selector` alone.
 - **Action classification**: `action_id` is the internal action
   type for the click (navigation, form submit, outbound, …).
+- **External link**: `is_external` is `1` when the clicked link goes to
+  another domain, and `0` for a link inside the site or a click that is
+  not on a link. Filter external clicks with `{"is_external": [1]}`.
+  **Since:** 2026-12-20 · QA ZERO 3.4.0.0
 
 See [`ai/materials.yaml`](../../for-ai/materials.yaml) for the full list.
 
