@@ -1,0 +1,202 @@
+id: qal-validation-2025-10-20
+title: QAL Validation Manifest (for Executor and AI)
+version: "2025-10-20"
+update: "2026-12-20"
+type: validation_manifest
+description: >
+  Defines strict validation rules for QAL JSON execution requests.
+  Used for validating QAL structures before execution.
+
+structure:
+  required: ["tracking_id", "materials", "time", "make", "result"]
+
+rules:
+  tracking_id:
+    type: string
+    description: "Unique identifier for the tracking site to query. Must match a tracking_id from the /guide endpoint response."
+    pattern: "^[a-zA-Z0-9_-]+$"
+    errors:
+      - code: E_UNKNOWN_TRACKING_ID
+        message: "Invalid tracking_id provided."
+
+  materials:
+    type: array
+    description: "List of data sources (materials) to use in the query. Each material must have a 'name' property."
+    items:
+      type: object
+      required: ["name"]
+      properties:
+        name:
+          type: string
+          description: "Material name. Allowed values: 'allpv', 'gsc', 'ga4_age_gender', 'ga4_country', 'ga4_region', 'goal_N', 'click_event', 'datalayer_event', 'page_version', 'wp_posts' (QA Assistants only), or 'events.{name}'."
+          pattern: "^(allpv|gsc|ga4_age_gender|ga4_country|ga4_region|goal_[1-9]\d*|click_event|datalayer_event|page_version|wp_posts|events\.[a-zA-Z0-9_]+)$"
+      additionalProperties: false
+    minItems: 1
+    errors:
+      - code: E_UNKNOWN_MATERIAL
+        message: "Material name not found in manifest."
+
+  time:
+    type: object
+    required: ["start", "end", "tz"]
+    properties:
+      start: { type: string, format: date-time }
+      end: { type: string, format: date-time }
+      tz:
+        type: string
+        description: "IANA timezone identifier (e.g., Asia/Tokyo, UTC, America/New_York). Any valid IANA timezone is accepted."
+        examples: ["Asia/Tokyo", "UTC", "Europe/London", "America/New_York", "America/Los_Angeles", "Europe/Paris"]
+    errors:
+      - code: E_TIME_REQUIRED
+        message: "Missing time.start, time.end, or time.tz."
+
+  make:
+    type: object
+    description: "Defines views (data transformations) to create from materials. Each key is a view name, and the value defines the view's structure."
+    patternProperties:
+      "^[a-zA-Z0-9_]+$":
+        type: object
+        description: "View definition. Must specify 'from' (source material) and 'keep' (columns to select). Optionally specify 'filter' for filtering, 'join' for combining materials, 'add'/'calc' for aggregation."
+        required: ["from", "keep"]
+        properties:
+          from:
+            type: array
+            description: "Specify which material to use. Must contain exactly one material name."
+            items: { type: string, pattern: "^(allpv|gsc|ga4_age_gender|ga4_country|ga4_region|goal_[1-9]\\d*|click_event|datalayer_event|page_version|wp_posts|events\\.[a-zA-Z0-9_]+)$" }
+            minItems: 1
+            maxItems: 1
+          keep:
+            type: array
+            description: "List of columns to include in the result. Must use fully qualified names in the format 'material.column_name' (e.g., 'allpv.url', 'gsc.keyword'). Empty array is allowed when calc is present (aggregate-all pattern)."
+            items:
+              type: string
+              pattern: "^(allpv|gsc|ga4_age_gender|ga4_country|ga4_region|goal_[1-9]\d*|click_event|datalayer_event|page_version|wp_posts|events\.[a-zA-Z0-9_]+)\.[a-zA-Z0-9_]+$"
+            minItems: 0
+          filter:
+            type: object
+            description: "Filter conditions. Keys are plain column names (not qualified) of the view's 'from' material; the columns are listed in materials.yaml. Each condition is on one column: an array of values (a set, IN clause) or an object with one operator. Multiple conditions are implicitly AND. String matching is exact and case-sensitive. A column of the joined material returns E_FILTER_INVALID, and filter on a view whose 'from' is another view returns E_FILTER_ON_VIEW_CHAIN: filter in the source view, then join that view. Performance hint: prefer filtering by indexed columns (e.g. search_type, keyword, page_id) over computed virtual columns (e.g. ctr, position_weighted) for large datasets."
+            additionalProperties:
+              oneOf:
+                - type: array
+                  items: { type: ["string", "number", "boolean"] }
+                - type: object
+                  propertyNames:
+                    enum: [eq, neq, gt, gte, lt, lte, in, contains, prefix, between]
+          add:
+            type: array
+            description: "List of column names for calc results. Each element must match a key in calc."
+            items:
+              type: string
+          calc:
+            type: object
+            description: "Aggregation expressions. Keys are result column names, values are expressions like 'COUNT(material.column)'. Rows are grouped by the keep columns: one output row per distinct combination of kept values."
+            additionalProperties:
+              type: string
+          join:
+            type: object
+            description: "Join another material or view. Requires 'with' (material/view name) and 'on' (array of {left, right} column pairs). 'left' is a column of this view's 'from' material; 'right' is a column of 'with': when 'with' is a view, write it as '<view>.<column>' (e.g. 'pc_pvs.pv_id'), not with the material name. Optional 'if not match': 'keep-left' (default) or 'drop'."
+            properties:
+              with:
+                type: string
+                description: "Name of the material or previously defined view to join with."
+              on:
+                type: array
+                description: "Join conditions. Each element specifies a left and right column pair."
+                items:
+                  type: object
+                  required: ["left", "right"]
+                  properties:
+                    left: { type: string, description: "Qualified column from the current view's source." }
+                    right: { type: string, description: "Qualified column from the 'with' material/view." }
+              "if not match":
+                type: string
+                enum: ["keep-left", "drop"]
+                description: "Behavior for unmatched rows. Default: keep-left."
+            required: ["with", "on"]
+          sort:
+            type: object
+            description: "Sort results and optionally limit to top N rows. Applied after calc. The 'by' column must exist in keep or add columns. Accepts both qualified ('material.column') and unqualified ('column') names."
+            required: ["by", "order"]
+            properties:
+              by:
+                type: string
+                description: "Column name to sort by. Can be qualified (e.g., 'click_event.click_count') or unqualified (e.g., 'click_count'). Must exist in keep or add columns."
+              order:
+                type: string
+                enum: ["asc", "desc"]
+                description: "Sort order: 'asc' for ascending, 'desc' for descending."
+              top:
+                type: integer
+                description: "Return only the top N rows after sorting. Omit to return all rows."
+                minimum: 1
+            additionalProperties: false
+        additionalProperties: false
+    errors:
+      - code: E_UNKNOWN_COLUMN
+        message: "Invalid column name in keep list."
+
+  result:
+    type: object
+    description: "Specifies which view to return and how to format the result."
+    required: ["use"]
+    properties:
+      use:
+        type: string
+        description: "Name of the view (defined in 'make') to return as the result."
+      limit:
+        type: integer
+        description: "Maximum number of rows to return. Default: 1000, Maximum: 50000."
+        minimum: 1
+        maximum: 50000
+        default: 1000
+      count_only:
+        type: boolean
+        description: "If true, return only the count of rows instead of the actual data. Default: false."
+        default: false
+    additionalProperties: false
+    errors:
+      - code: E_UNKNOWN_VIEW
+        message: "Result.use does not match any defined view in make."
+
+# Feature availability map.
+#
+# Each feature records:
+#   enabled: true / false  -- whether the executor actually processes it
+#   since:   YYYY-MM-DD    -- the `update` date on which this feature became
+#                             available within the current version
+#
+# The /guide endpoint projects this map back to the legacy flat
+# `{feature_name: bool}` shape (for backward compatibility) and also exposes
+# the full {enabled, since} form as `features_detail` so AI clients can
+# decide what is usable against their known api_update.
+features:
+  # Implemented and fully processed by the executor
+  filter:        { enabled: true,  since: "2025-10-20" }
+  join:          { enabled: true,  since: "2025-10-20" }
+  calc:          { enabled: true,  since: "2025-10-20" }
+  view_chaining: { enabled: true,  since: "2025-10-20" }
+  sort:          { enabled: true,  since: "2025-10-20" }
+  allpv_prev_next_page: { enabled: true, since: "2026-04-17" }
+  # Manifest metadata exposed via /guide (not executor processing).
+  # Clients read materials.yaml in sections[] to learn the capability.
+  materials_supports_all: { enabled: true, since: "2026-04-29" }
+  # T133: allpv / gsc に月バケット列 month（"YYYY-MM"）を追加。QAL には日付を月に丸める
+  # 手段が無い（calc は固定関数ホワイトリスト・transform に日付粒度が無い）ため、
+  # 月次推移の集計は keep にこの列を入れる以外の方法が無い。virtual 列なので Material 層で算出。
+  material_month_bucket: { enabled: true, since: "2026-08-05" }
+  # T144a: allpv に時間帯 hour（0〜23）・曜日 weekday（0〜6、0=日曜）の整数列を追加。
+  # access_time をサイト時計で丸める virtual 列（Material 層で算出）。gsc には無い（日単位の行のため）。
+  material_hour_weekday_bucket: { enabled: true, since: "2026-11-02" }
+  # T144b: allpv に集客チャネル channel（文字列）を追加。値は QAHM_Channel::CHANNELS のチャネル名で、
+  # 集客画面と同じ判定（QAHM_Channel::classify）。virtual 列なので Material 層で読み出し時に算出。
+  material_channel_column: { enabled: true, since: "2026-11-02" }
+  # T152 (#2238): /guide の materials セクションを書く側向けの一覧（1列1行）にした。フルの manifest は
+  # /guide?full=1。README に絞り込みの組み立て方・ラベル・重い問い合わせの節を足した。
+  guide_compact_materials: { enabled: true, since: "2026-12-20" }
+  # Not yet implemented. sample / include_count pass
+  # validation but are not processed; return_file/csv/parquet likewise.
+  sample:         { enabled: false }
+  include_count:  { enabled: false }
+  return_file:    { enabled: false }
+  return_csv:     { enabled: false }
+  return_parquet: { enabled: false }

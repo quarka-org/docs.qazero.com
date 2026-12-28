@@ -1,0 +1,1676 @@
+id: materials-manifest
+version: "2025-10-20"
+update: "2026-12-20"
+Plugin version:
+  QA ZERO: "3.0.0.0"
+  QA Assistants: "5.0.0.0"
+type: material_definition
+
+# Versioning model (see CLAUDE.md §10 and docs/qal/10-rest-api-specification.md):
+#
+# This is a LIVING DOCUMENT: a single version-less file (materials-manifest.yaml)
+# shipped to every client. It is NOT forked per version — only qal-validation,
+# the unit of breaking change, is version-suffixed. The `version:` / `update:`
+# fields below are the authoritative source build-manifest.php reads (there is
+# no version in the filename to read from).
+#
+#   version (YYYY-MM-DD)  - changes only on breaking changes. URL-visible.
+#   update  (YYYY-MM-DD)  - bumps on any non-breaking additive change.
+#
+# Any `material` or `field` may carry a `since: YYYY-MM-DD` tag marking when it
+# first became available. Absent `since` means "available since the version was
+# introduced" (i.e. equal to `version`). Because this one file is distributed to
+# clients pinned to older versions too, ANY newly added material/field MUST carry
+# a `since:` tag — without it, a client on an older server would assume the field
+# has always existed and try to use a column its server cannot serve (see T105
+# §6.4). Adding a field without `since:` is a bug.
+
+# =============================================================================
+# 列DB共通定義
+# =============================================================================
+
+# ファイルフォーマット
+# PHPセキュリティヘッダーを付与してブラウザ直接アクセスを防止
+file_format:
+  column_db:
+    header: "<?php http_response_code(404);die();?>\n"
+    header_size: 39
+
+# データ型定義
+# bytes: バイト数, pack: PHPのpack()形式
+types:
+  uint8:  { bytes: 1, pack: "C" }
+  uint16: { bytes: 2, pack: "v" }
+  uint32: { bytes: 4, pack: "V" }
+  uint64: { bytes: 8, pack: "P" }
+
+# ステータス定義
+# - stable: 本番利用可能
+# - dev:    開発中（コードあり、テスト中）
+# - plan:   計画中（まだコードなし）
+
+# semantics 定義（列の「意味」の機械可読宣言・2026-07-15 導入・#1486）
+# 数値としての演算が意味を持つかを検証器・ツールが機械判定するための宣言。
+# 運用原則（2026-07-15 丸山: 拡張判断はすべてここに帰着させる）:
+#   - semantics に入れてよいのは「演算の妥当性として機械検査できる宣言」だけ。判断を要する文脈は note に残す。
+#   - 名前と semantics で表現できた情報は note からむしろ削る（宣言の追加＝note 空間からの圧縮・追い出し）。
+#   - 網羅しない。実測でミスが出た/出やすい箇所への段階導入。無宣言＝検査しない、を維持する。
+#   - note が空欄の列は欠陥ではない（note を埋める基準は「機械検査で表現できない判断を含む列」のみ）。
+# - id:      識別・分類のための番号（一意 ID・区分コード・enum・ビットフラグ）。
+#            合計・平均は無意味。COUNT / COUNTUNIQUE は正当。
+# - ordinal: 位置番号（まとまりの中で 1 に戻る連番。例: allpv.pv はセッション内 PV 番号）。
+#            合計・平均は無意味。MAX / MIN / COUNT は正当（例: MAX(version_no)＝最新版）。
+# - rate:    比率の性質を持つ列（例: gsc.ctr, gsc.position, gsc.position_x100＝比率の格納形も含む）。
+#            単純な合計・平均は「平均の平均」になり狂う。分子・分母をそれぞれ合計してから割る（要加重）。
+#            判定基準は統計的性質であって「導出列かどうか」ではない（gsc.position_weighted は導出列だが
+#            加重平均の分子＝SUM が唯一の正しい使い方なので rate にしない＝無宣言。2026-07-15 裏取りで確認）。
+#            ※「ratio」という語は使わない（測定理論の比率尺度＝「最も合計してよいデータ」と
+#            衝突し、統計語彙を学習した AI が逆に解釈するため。2026-07-15 丸山）。
+# - percent: 1行ごとに実測した％（例: 到達率・クリック座標）。平均は正当・合計だけ無意味。
+
+# =============================================================================
+# マテリアル定義
+# =============================================================================
+
+materials:
+  allpv:
+    dataset_id: 1
+    supports_all: true
+    since: "2026-04-29"   # supports_all (the `_all` aggregate scope) became available on this date
+    decoders:
+      - loader: "file_functions.view_pv"
+        decoder: null
+        fields:
+          # --- 列DBカラム（type指定あり） ---
+          - material_column: "pv_id"
+            physical_column: "pv_id"
+            type: uint32
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "JOINキー（click_event, datalayer_event等との結合用）。フィルタ対象にはしない"
+          - material_column: "session_id"
+            physical_column: "session_id"
+            type: uint64
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "セッション単位の絞り込みに使用。列DBバイナリスキャンで高速。値は YYYYMM × 10^9 + month_seq の合成 uint64 で月内連番（月をまたぐとリセット）"
+          - material_column: "reader_id"
+            physical_column: "reader_id"
+            type: uint32
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "ユーザー（ブラウザ）単位のID。月をまたいでも同じ人は同じ値（session_id と違いリセットされない）なので、複数月のユニークユーザーは期間をまとめた1回の COUNTUNIQUE(reader_id) で数える。人間にはIDが分からないのでurl等と組み合わせて使う"
+          - material_column: "page_id"
+            physical_column: "page_id"
+            type: uint32
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "ページ単位の絞り込みに使用。列DBバイナリスキャンで高速。人間にはIDが分からないので通常はurlでフィルタし、page_idはJOINキーとして使う"
+          - material_column: "device_id"
+            physical_column: "device_id"
+            type: uint8
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "3〜5種（1=PC, 2=tablet, 3=SP）。列DBバイナリスキャンで高速。人間向けにはdevice_typeを使う"
+            value_mappings:
+              label_column: "device_type"
+              map:
+                1: "PC"
+                2: "tablet"
+                3: "SP"
+          - material_column: "source_id"
+            physical_column: "source_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+            semantics: id
+            search_hint:
+              note: "流入元の絞り込み。列DBバイナリスキャンで高速。IDを知っていれば直接指定可能だが、人間にはutm_sourceの方が自然"
+          - material_column: "medium_id"
+            physical_column: "medium_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+            semantics: id
+            search_hint:
+              note: "メディアの絞り込み。列DBバイナリスキャンで高速。IDを知っていれば直接指定可能だが、人間にはutm_mediumの方が自然"
+          - material_column: "campaign_id"
+            physical_column: "campaign_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+            semantics: id
+            search_hint:
+              note: "キャンペーンの絞り込み。列DBバイナリスキャンで高速。同上、utm_campaignの方が自然"
+          - material_column: "content_id"
+            physical_column: "content_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+            semantics: id
+            search_hint:
+              note: "コンテンツの絞り込み。列DBバイナリスキャンで高速。同上、utm_contentの方が自然"
+          - material_column: "access_time"
+            physical_column: "access_time"
+            type: uint32
+            nullable: false
+            status: dev
+            search_hint:
+              note: "UNIXタイムスタンプ。通常はtime_rangeパラメータで日付範囲が自動処理される。範囲フィルタ（between）で時間帯絞り込みも可能"
+          - material_column: "pv"
+            physical_column: "pv"
+            type: uint16
+            nullable: false
+            status: dev
+            semantics: ordinal
+            search_hint:
+              note: "セッション内のPV番号（1=ランディング）。keepで取得する用途が主。pv=1でランディングページ分析"
+          - material_column: "speed_msec"
+            physical_column: "speed_msec"
+            type: uint16
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "ページ表示速度（ミリ秒）。keepで取得する用途が主。範囲フィルタで「3秒以上かかったPV」等も可能"
+          - material_column: "browse_sec"
+            physical_column: "browse_sec"
+            type: uint16
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "閲覧時間（秒）。keepで取得する用途が主。範囲フィルタで「30秒以上閲覧」等も可能"
+          - material_column: "is_last"
+            physical_column: "is_last"
+            type: uint8
+            nullable: false
+            status: dev
+            search_hint:
+              note: "セッション最終PVフラグ（0/1）。直帰・離脱分析に使用。eq:1で離脱ページを抽出"
+          - material_column: "is_newuser"
+            physical_column: "is_newuser"
+            type: uint8
+            nullable: false
+            status: dev
+            search_hint:
+              note: "新規ユーザーフラグ（0/1）。新規/リピーター分析に使用。eq:1で新規ユーザーのPVを抽出"
+          - material_column: "version_id"
+            physical_column: "version_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+            semantics: id
+            search_hint:
+              note: "ページバージョンID。A/Bテスト・バージョン比較に使用。列DBバイナリスキャンで高速"
+
+          # --- 行動カラム C-1: raw_p由来 (5カラム) ---
+          - material_column: "depth_position"
+            physical_column: "depth_position"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            semantics: percent
+            search_hint:
+              note: "最深到達率(0-100%)。ページをどこまでスクロールしたか。gte:80で下部まで読んだPV、lte:20で冒頭離脱。browse_sec・deep_readと組み合わせて読了分析に使う"
+          - material_column: "deep_read"
+            physical_column: "deep_read"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "熟読フラグ(0/1)。3秒以上滞在した区間が5箇所以上あれば1。eq:1で熟読PVを抽出。depth_position・is_lastと組み合わせて「熟読したのに離脱」等の分析に使う"
+          - material_column: "stop_max_sec"
+            physical_column: "stop_max_sec"
+            type: uint16
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "最長停止時間(秒)。ページ内で最も長く留まった箇所の秒数。gte:30で長時間熟読。stop_max_posと組み合わせて注目箇所を特定する"
+          - material_column: "stop_max_pos"
+            physical_column: "stop_max_pos"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            semantics: percent
+            search_hint:
+              note: "最長停止位置(0-100%)。stop_max_secを記録した位置。between:20,80でメインコンテンツ帯。stop_max_secと常にセットで使う"
+          - material_column: "exit_pos"
+            physical_column: "exit_pos"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            semantics: percent
+            search_hint:
+              note: "離脱位置(0-100%)。最後に閲覧していた位置。lte:30で上部離脱（ファーストビュー内離脱）。is_last=1と組み合わせて離脱パターン分析に使う"
+
+          # --- 行動カラム: is_submit は raw_p ヘッダー由来(submit イベント観測)、dead_click/irritation は raw_c 由来 ---
+          - material_column: "is_submit"
+            physical_column: "is_submit"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "フォーム送信フラグ(0/1)。ネイティブ submit イベント観測由来(Enter送信も含む・action_id 非依存)のPV単位フラグ。eq:1で実際にフォーム送信が発火したPVを抽出。page_idと組み合わせてフォームCVR算出に使う"
+          - material_column: "dead_click_image_count"
+            physical_column: "dead_click_image_count"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "デッドクリック画像数。リンクのない画像へのクリック回数。gte:1でリンク不足の機会損失を示すPV。UX改善の優先度判定に使う"
+          - material_column: "irritation_click_count"
+            physical_column: "irritation_click_count"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "イライラクリック回数。3秒以内に5回以上の連打バースト数。gte:1でUI不満を示すPV。page_idと組み合わせて問題ページ特定に使う"
+
+          # --- 行動カラム C-3: raw_e由来 (3カラム) ---
+          - material_column: "scroll_back_count"
+            physical_column: "scroll_back_count"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "スクロールバック回数。3秒以内に1000px以上ページ上部に戻った回数。gte:1で情報を見直した行動。content_skip_countと組み合わせてナビゲーション品質を分析"
+          - material_column: "content_skip_count"
+            physical_column: "content_skip_count"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "コンテンツスキップ回数。3秒以内に1000px以上下方へ飛ばした回数。gte:1でコンテンツが読まれていないPV。depth_positionと組み合わせて「飛ばし読み→離脱」分析に使う"
+          - material_column: "exploration_count"
+            physical_column: "exploration_count"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "探索行動回数。5秒以内にマウスが200px以上横移動で2回折り返した回数。gte:1でクリック対象を探している行動。dead_click_image_countと組み合わせてUI迷子分析に使う"
+
+          # --- 行動カラム C-4: raw_e ヘッダー由来 (ブラウザウィンドウサイズ) ---
+          - material_column: "window_inner_width"
+            physical_column: "window_inner_width"
+            type: uint16
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "ブラウザのwindow.innerWidth(px)。実表示コンテンツ領域の横幅。0はraw_eヘッダー欠落の可能性。gte:1で実値のみ抽出。between:768,1199でタブレット帯、gte:1200でPC帯のセグメント分析に使う"
+          - material_column: "window_inner_height"
+            physical_column: "window_inner_height"
+            type: uint16
+            nullable: true
+            default: 0
+            status: dev
+            search_hint:
+              note: "ブラウザのwindow.innerHeight(px)。実表示コンテンツ領域の縦幅。0はraw_eヘッダー欠落の可能性。gte:1で実値のみ抽出。window_inner_widthと組み合わせてビューポートサイズ別の挙動分析に使う"
+
+          # --- 遷移カラム: prev/next ページID ---
+          - material_column: "prev_page_id"
+            physical_column: "prev_page_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+            since: "2026-04-17"
+            semantics: id
+            search_hint:
+              note: "前ページID。ランディングPV（セッション最初）は0。prev_page_id=0でLP抽出。group_byで流入元分析"
+          - material_column: "next_page_id"
+            physical_column: "next_page_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+            since: "2026-04-17"
+            semantics: id
+            search_hint:
+              note: "次ページID。離脱PV（セッション最後）は0。next_page_id=0で離脱PV抽出。group_byで遷移先分析"
+
+          # --- 計測フラグ: 生データ保有の有無（Issue #1462・view_pv 廃止 P7-D） ---
+          # is_raw_p/c/e は qa_pv_log 由来（get_pv_log と同一値）。is_raw_g（datalayer 保有）は follow-up（別 Issue）。
+          - material_column: "is_raw_p"
+            physical_column: "is_raw_p"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            since: "2026-07-09"
+            search_hint:
+              note: "スクロール生データ(raw_p)保有数(0/1/2…＝captures 数)。>0（neq:0）でヒートマップ対象PVを抽出（eq:1 だと is_raw≥2 を取りこぼす）。ヒートマップ生成が列DBだけで完結する土台"
+          - material_column: "is_raw_c"
+            physical_column: "is_raw_c"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            since: "2026-07-09"
+            search_hint:
+              note: "クリック生データ(raw_c)保有数(0/1/2…)。>0（neq:0）でクリックヒートマップ対象PVを抽出"
+          - material_column: "is_raw_e"
+            physical_column: "is_raw_e"
+            type: uint8
+            nullable: true
+            default: 0
+            status: dev
+            since: "2026-07-09"
+            search_hint:
+              note: "イベント生データ(raw_e)保有数(0/1/2…)。>0（neq:0）でイベント記録のあるPVを抽出"
+
+          # --- 遷移カラム: prev/next マスター参照 ---
+          - material_column: "prev_url"
+            physical_column: "prev_url"
+            resolve_via: "prev_page_id"
+            since: "2026-04-17"
+            search_hint:
+              note: "前ページURL。prev_page_idからqa_pagesで解決。ランディングPVはnull"
+          - material_column: "prev_title"
+            physical_column: "prev_title"
+            resolve_via: "prev_page_id"
+            since: "2026-04-17"
+            search_hint:
+              note: "前ページタイトル。prev_page_idからqa_pagesで解決。ランディングPVはnull"
+          - material_column: "next_url"
+            physical_column: "next_url"
+            resolve_via: "next_page_id"
+            since: "2026-04-17"
+            search_hint:
+              note: "次ページURL。next_page_idからqa_pagesで解決。離脱PVはnull"
+          - material_column: "next_title"
+            physical_column: "next_title"
+            resolve_via: "next_page_id"
+            since: "2026-04-17"
+            search_hint:
+              note: "次ページタイトル。next_page_idからqa_pagesで解決。離脱PVはnull"
+
+          # --- マスター参照カラム（type指定なし = DBから取得） ---
+          - material_column: "url"
+            physical_column: "url"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件（サイト規模依存）"
+              exact: "url_hashインデックスで高速"
+              prefix: "インデックスなし。全件スキャン"
+              contains: "非推奨。フルスキャン"
+              in: "IN句一括で高速"
+              note: "完全一致はurl_hashを使える"
+          - material_column: "title"
+            physical_column: "title"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "インデックスなし"
+              prefix: "インデックスなし"
+              contains: "非推奨"
+              in: "page_idで絞った後に取得"
+              note: "titleでのフィルタより、urlで絞ってtitleをkeepする方が効率的"
+          - material_column: "source_domain"
+            physical_column: "source_domain"
+            resolve_via: "source_id"
+            search_hint:
+              rows: "数百件"
+              exact: "source_domainインデックスあり。高速"
+              prefix: "高速"
+              contains: "全件取得でも数百件"
+              in: "高速"
+          - material_column: "referrer"
+            physical_column: "referrer"
+            resolve_via: "source_id"
+            search_hint:
+              rows: "数百件"
+              exact: "インデックスなし"
+              prefix: "全件取得でも数百件"
+              contains: "全件取得でも数百件"
+              in: "高速"
+          - material_column: "utm_source"
+            physical_column: "utm_source"
+            resolve_via: "source_id"
+            search_hint:
+              rows: "数百件"
+              exact: "高速（全件取得→PHP逆引き）"
+              prefix: "高速（同上）"
+              contains: "高速（同上）"
+              in: "高速（同上）"
+          - material_column: "utm_medium"
+            physical_column: "utm_medium"
+            resolve_via: "medium_id"
+            search_hint:
+              rows: "数十件（固定的）"
+              exact: "ユニークインデックスあり。高速"
+              prefix: "全件でも数十件"
+              contains: "全件でも数十件"
+              in: "高速"
+          - material_column: "utm_campaign"
+            physical_column: "utm_campaign"
+            resolve_via: "campaign_id"
+            search_hint:
+              rows: "数百件"
+              exact: "ユニークインデックスあり。高速"
+              prefix: "全件取得でも数百件"
+              contains: "全件取得でも数百件"
+              in: "高速"
+          - material_column: "utm_content"
+            physical_column: "utm_content"
+            resolve_via: "content_id"
+            search_hint:
+              rows: "数百件"
+              exact: "高速（全件取得→PHP逆引き）"
+              prefix: "全件取得でも数百件"
+              contains: "全件取得でも数百件"
+              in: "高速"
+          - material_column: "utm_term"
+            physical_column: "utm_term"
+            resolve_via: "source_id"
+            search_hint:
+              rows: "数百件"
+              exact: "高速（全件取得→PHP逆引き）"
+              prefix: "全件取得でも数百件"
+              contains: "全件取得でも数百件"
+              in: "高速"
+              note: "utm_sourcesテーブルに格納。source_idから同一クエリで取得"
+          - material_column: "ua"
+            physical_column: "ua"
+            resolve_via: "reader_id"
+            search_hint:
+              note: "UAos+UAbrowser合成。直接フィルタ非推奨。os/browserを個別に使う"
+          - material_column: "device_type"
+            physical_column: "device_type"
+            resolve_via: "device_id"
+            search_hint:
+              rows: "3種（固定）"
+              exact: "固定マッピング。DB不要。有効な値は PC, SP, tablet の3つのみ（大文字小文字を正確に守ること）。desktop, mobile, smartphone 等は無効"
+              in: "高速"
+          - material_column: "os"
+            physical_column: "os"
+            resolve_via: "reader_id"
+            search_hint:
+              rows: "数十種（UAos）"
+              exact: "UAosインデックスあり。高速"
+              prefix: "高速"
+              contains: "全件でも問題なし"
+              in: "高速"
+          - material_column: "browser"
+            physical_column: "browser"
+            resolve_via: "reader_id"
+            search_hint:
+              rows: "数十種（UAbrowser）"
+              exact: "インデックスなし"
+              prefix: "全件でも問題なし"
+              contains: "全件でも問題なし"
+              in: "高速"
+          - material_column: "language"
+            physical_column: "language"
+            resolve_via: "reader_id"
+            search_hint:
+              note: "ブラウザの言語の先頭2文字。小文字の ISO 639-1（ja / en / zh / ko など）で、ja-JP や JA の形では入っていない。日本語は [\"ja\"] で絞る"
+              rows: "数十種"
+              exact: "インデックスなし"
+              prefix: "全件でも問題なし"
+              contains: "全件でも問題なし"
+              in: "高速"
+          - material_column: "country_code"
+            physical_column: "country_code"
+            resolve_via: "reader_id"
+            search_hint:
+              rows: "約200種"
+              exact: "country_codeインデックスあり。高速"
+              prefix: "高速"
+              contains: "全件でも問題なし"
+              in: "高速"
+          - material_column: "original_id"
+            physical_column: "original_id"
+            resolve_via: "reader_id"
+            semantics: id
+            search_hint:
+              rows: "ユーザー数依存"
+              exact: "original_idインデックスあり。高速"
+              prefix: "高速"
+              contains: "全件でも問題なし"
+              in: "高速"
+          - material_column: "page_type"
+            physical_column: "page_type"
+            resolve_via: "page_id"
+            semantics: id
+            search_hint:
+              rows: "数千〜数万件（サイト規模依存）"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "ページタイプ ビットフラグ(BIGINT UNSIGNED)。通常はis_*フラグでフィルタする方が効率的"
+          - material_column: "page_fetch_status"
+            physical_column: "page_fetch_status"
+            resolve_via: "page_id"
+            semantics: id
+            search_hint:
+              rows: "数千〜数万件（サイト規模依存）"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "HTML取得ステータス(TINYINT)。NULL=未取得, 1=成功, -1=失敗"
+          - material_column: "is_article"
+            physical_column: "is_article"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件（サイト規模依存）"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "記事ページフラグ(0/1)。Generated Column"
+          - material_column: "is_product"
+            physical_column: "is_product"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "商品ページフラグ(0/1)。Generated Column"
+          - material_column: "is_list"
+            physical_column: "is_list"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "一覧ページフラグ(0/1)。Generated Column"
+          - material_column: "is_form"
+            physical_column: "is_form"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "フォームページフラグ(0/1)。Generated Column"
+          - material_column: "is_trust_info"
+            physical_column: "is_trust_info"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "信頼性情報ページフラグ(0/1)。Generated Column"
+          - material_column: "is_faq"
+            physical_column: "is_faq"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "FAQページフラグ(0/1)。Generated Column"
+          - material_column: "is_landing"
+            physical_column: "is_landing"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "ランディングページフラグ(0/1)。Generated Column"
+          - material_column: "is_search"
+            physical_column: "is_search"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "検索結果ページフラグ(0/1)。Generated Column"
+          - material_column: "is_account"
+            physical_column: "is_account"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "アカウントページフラグ(0/1)。Generated Column"
+          - material_column: "is_cart"
+            physical_column: "is_cart"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "カートページフラグ(0/1)。Generated Column"
+          - material_column: "is_checkout"
+            physical_column: "is_checkout"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "決済ページフラグ(0/1)。Generated Column"
+          - material_column: "is_confirm"
+            physical_column: "is_confirm"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "確認ページフラグ(0/1)。Generated Column"
+          - material_column: "is_thanks"
+            physical_column: "is_thanks"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "サンクスページフラグ(0/1)。Generated Column"
+          - material_column: "is_top_page"
+            physical_column: "is_top_page"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "トップページフラグ(0/1)。Generated Column"
+          - material_column: "is_event"
+            physical_column: "is_event"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "イベントページフラグ(0/1)。Generated Column"
+          - material_column: "is_recipe"
+            physical_column: "is_recipe"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "レシピページフラグ(0/1)。Generated Column"
+          - material_column: "is_job"
+            physical_column: "is_job"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "求人ページフラグ(0/1)。Generated Column"
+          - material_column: "is_video"
+            physical_column: "is_video"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "動画ページフラグ(0/1)。Generated Column"
+          - material_column: "is_howto"
+            physical_column: "is_howto"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "ハウツーページフラグ(0/1)。Generated Column"
+          - material_column: "is_qa_forum"
+            physical_column: "is_qa_forum"
+            resolve_via: "page_id"
+            search_hint:
+              rows: "数千〜数万件"
+              exact: "page_idで逆引き。高速"
+              in: "高速"
+              note: "Q&Aフォーラムページフラグ(0/1)。Generated Column"
+
+          # --- 仮想カラム（virtual: true = 列DBに物理カラムなし、QAL実行時に動的算出） ---
+          # 月バケット（T133）
+          - material_column: "month"
+            physical_column: "month"
+            virtual: true
+            status: dev
+            since: "2026-08-05"
+            search_hint:
+              note: "所属月（\"YYYY-MM\"）。access_time からサイト時計で算出（列DB経路・view_pv経路とも同一境界）。keep に入れると月別に集計できる（月次推移レポートの唯一の手段。QAL に日付を丸める calc は無い）。期間の絞り込みは time で行うこと。gsc を join 右側に置くと month は null になる（T133a フォローアップで対応予定）"
+          # 時間帯・曜日バケット（T144a）
+          - material_column: "hour"
+            physical_column: "hour"
+            virtual: true
+            status: dev
+            since: "2026-11-02"
+            search_hint:
+              note: "時間帯（整数 0〜23）。access_time をサイト時計の壁時計時刻で丸めた時。DST の日は壁時計で数える（秋の巻き戻し日は hour=1 に2時間分入り、春は hour=2 が0件）。keep に入れると時間帯別に集計できる。filter は時の値の配列（例: [9, 10, 11]）か範囲で書く。期間の絞り込みは time で行う。整数列なので prefix / contains は効かない。値の無い時間帯は行が出ない（ゼロ埋めしない）。並びは初出順なので、時刻順にするには sort が要る"
+          - material_column: "weekday"
+            physical_column: "weekday"
+            virtual: true
+            status: dev
+            since: "2026-11-02"
+            search_hint:
+              note: "曜日（整数 0〜6、0=日曜。PHP の w と同じ）。access_time をサイト時計の壁時計時刻で丸めた日の曜日。DST の日も壁時計で数える。ラベル（日/月/…）はアシスタント側で付ける。keep に入れると曜日別に集計できる。filter は曜日の値の配列（例: [0, 6] で土日）で書く。期間の絞り込みは time で行う。整数列なので prefix / contains は効かない。値の無い曜日は行が出ない（ゼロ埋めしない）。並びは初出順なので、曜日順にするには sort が要る"
+          # 集客チャネル（T144b）
+          - material_column: "channel"
+            physical_column: "channel"
+            virtual: true
+            status: dev
+            since: "2026-11-02"
+            search_hint:
+              note: "集客チャネル（文字列）。値は Direct / Organic Search / Paid Search / Organic Social / Paid Social / Organic Video / Paid Video / Organic Shopping / Paid Shopping / Display / Paid Other / Email / Affiliates / Referral / AI Referral / Unassigned（サイトがカスタムチャネルを作っていればその名前も）。集客画面のチャネル表と同じ判定（QAHM_Channel::classify）で決まる。事実の列ではなく、このサイトの現在のチャネル定義で読み出し時に評価するビューで、ルール変更（カスタムチャネルを含む）で過去期間の数字も変わる。判定できない行は Unassigned になり、null は無い。行ごとにその PV のセッション流入元で判定するので、セッション数は pv eq 1 で絞って数えること。utm_source / utm_medium から自前でチャネルを組み立てず、この列で絞ること（サイトの定義とずれないため）。複数のチャネルは in か配列のどちらかで書く（同じ列に条件は 1 つ）。名前は大文字小文字まで上の一覧と完全一致で書く（一覧に無い名前・文字列でない値、gt / gte / lt / lte / between は E_FILTER_INVALID）。広告全部は prefix \"Paid\" でなく、Paid Search / Paid Social / Paid Video / Paid Shopping / Display / Paid Other の 6 つを in で並べる（Display は Paid で始まらない）"
+          # ゴール達成フラグ（is_goal_1..10）
+          # - keep: 各PVがゴールNを達成したかを0/1で返す
+          # - filter: is_goal_N=1のみ対応（=0は非対応）
+          # - AND（複数ゴール同時達成）: filter内に複数のis_goal_Nを列挙する
+          #     例: filter: {is_goal_1: 1, is_goal_3: 1} → 両方達成したPVのみ
+          # - OR（いずれかのゴール達成）: keepにis_goal_1..Nを含めて取得し、
+          #     AI側でpost-filter（いずれかが1の行を抽出）する。
+          #     またはQALを複数回発行して和集合を取る
+          - material_column: "is_goal_1"
+            physical_column: "is_goal_1"
+            type: uint8
+            virtual: true
+            status: dev
+          - material_column: "is_goal_2"
+            physical_column: "is_goal_2"
+            type: uint8
+            virtual: true
+            status: dev
+          - material_column: "is_goal_3"
+            physical_column: "is_goal_3"
+            type: uint8
+            virtual: true
+            status: dev
+          - material_column: "is_goal_4"
+            physical_column: "is_goal_4"
+            type: uint8
+            virtual: true
+            status: dev
+          - material_column: "is_goal_5"
+            physical_column: "is_goal_5"
+            type: uint8
+            virtual: true
+            status: dev
+          - material_column: "is_goal_6"
+            physical_column: "is_goal_6"
+            type: uint8
+            virtual: true
+            status: dev
+          - material_column: "is_goal_7"
+            physical_column: "is_goal_7"
+            type: uint8
+            virtual: true
+            status: dev
+          - material_column: "is_goal_8"
+            physical_column: "is_goal_8"
+            type: uint8
+            virtual: true
+            status: dev
+          - material_column: "is_goal_9"
+            physical_column: "is_goal_9"
+            type: uint8
+            virtual: true
+            status: dev
+          - material_column: "is_goal_10"
+            physical_column: "is_goal_10"
+            type: uint8
+            virtual: true
+            status: dev
+
+  click_event:
+    dataset_id: 2
+    supports_all: true
+    decoders:
+      - loader: null
+        decoder: null
+        fields:
+          - material_column: "pv_id"
+            physical_column: "pv_id"
+            type: uint32
+            nullable: false
+            status: dev
+            semantics: id
+          - material_column: "session_id"
+            physical_column: "session_id"
+            type: uint64
+            nullable: false
+            status: dev
+            semantics: id
+          - material_column: "page_id"
+            physical_column: "page_id"
+            type: uint32
+            nullable: false
+            status: dev
+            semantics: id
+          - material_column: "event_sec"
+            physical_column: "event_sec"
+            type: uint16
+            nullable: false
+            status: dev
+          - material_column: "selector"
+            physical_column: "selector_id"
+            type: uint32
+            nullable: false
+            status: dev
+          - material_column: "element_text"
+            physical_column: "element_text_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+          - material_column: "element_id"
+            physical_column: "element_id_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+          - material_column: "element_class"
+            physical_column: "element_class_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+          - material_column: "element_data"
+            physical_column: "element_data_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+          - material_column: "to_url"
+            physical_column: "to_url_id"
+            type: uint32
+            nullable: true
+            default: 0
+            status: dev
+          - material_column: "is_external"
+            physical_column: "is_external"
+            type: uint8
+            nullable: false
+            default: 0
+            status: dev
+            search_hint:
+              note: "外部リンクのクリック（0/1）。1 = クリックしたリンクの行き先が他のドメイン。0 = 同じサイト内へのリンク、またはリンクでないクリック。外部リンクのクリックは [1] で絞る"
+          - material_column: "action_id"
+            physical_column: "action_id"
+            type: uint8
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "クリック対象の事実分類コード。1:click(汎用・リンク含む) / 2:form(クリックが<form>領域内で起きたDOM事実・フォーム摩擦や離脱の funnel 信号) / 3:tel / 4:mailto。相互排他で tel/mailto を form より優先。送信成否そのものは is_submit を、CVは goal(is_goal_x)を見る。to_url と併せれば 1:click のうちリンク遷移を判別できる"
+          - material_column: "page_x_pct"
+            physical_column: "page_x_pct"
+            type: uint16
+            nullable: false
+            status: dev
+            semantics: percent
+          - material_column: "page_y_pct"
+            physical_column: "page_y_pct"
+            type: uint16
+            nullable: false
+            status: dev
+            semantics: percent
+
+  datalayer_event:
+    dataset_id: 3
+    supports_all: true
+    decoders:
+      - loader: null
+        decoder: null
+        fields:
+          - material_column: "pv_id"
+            physical_column: "pv_id"
+            type: uint32
+            nullable: false
+            status: dev
+            semantics: id
+          - material_column: "session_id"
+            physical_column: "session_id"
+            type: uint64
+            nullable: false
+            status: dev
+            semantics: id
+          - material_column: "page_id"
+            physical_column: "page_id"
+            type: uint32
+            nullable: false
+            status: dev
+            semantics: id
+          - material_column: "event_name"
+            physical_column: "event_name_id"
+            type: uint32
+            nullable: false
+            status: dev
+          - material_column: "params_json"
+            physical_column: "params_id"
+            type: uint32
+            nullable: false
+            status: dev
+
+  # events_template: イベント詳細テーブル用テンプレート（events.purchase, events.page_view, ... として使用）
+  # Layer 2: serialize表配列。カラムはイベントごとに動的に定義される。
+  # pv_id, session_id は全イベント共通の固定カラム。
+  events_template:
+    supports_all: true
+    decoders:
+      - loader: null
+        decoder: null
+        fields:
+          - material_column: "pv_id"
+            physical_column: "pv_id"
+            status: dev
+            semantics: id
+          - material_column: "session_id"
+            physical_column: "session_id"
+            status: dev
+            semantics: id
+
+  gsc:
+    dataset_id: 4
+    supports_all: false
+    decoders:
+      - loader: "column_db.gsc"
+        decoder: null
+        fields:
+          # --- 列DBカラム（type指定あり） ---
+          - material_column: "page_id"
+            physical_column: "page_id"
+            type: uint32
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "ページ単位の絞り込み。列DBバイナリスキャンで高速"
+          - material_column: "query_id"
+            physical_column: "query_id"
+            type: uint32
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "キーワードID。qa_gsc_{tid}_query_logのFK。keywordフィルタはDB検索→query_id集合→binary_scan"
+          - material_column: "search_type"
+            physical_column: "search_type"
+            type: uint8
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "1=web, 2=image, 3=video。列DBバイナリスキャンで高速"
+          - material_column: "clicks"
+            physical_column: "clicks"
+            type: uint32
+            nullable: false
+            status: dev
+            search_hint:
+              note: "日次クリック数。数値範囲フィルタはpost_filter"
+          - material_column: "impressions"
+            physical_column: "impressions"
+            type: uint32
+            nullable: false
+            status: dev
+            search_hint:
+              note: "日次インプレッション数。数値範囲フィルタはpost_filter"
+          - material_column: "position_x100"
+            physical_column: "position_x100"
+            type: uint16
+            nullable: false
+            status: dev
+            semantics: rate
+            search_hint:
+              note: "平均掲載順位×100。Material層でposition（float）に復号。数値範囲フィルタはpost_filter"
+          # --- マスター解決カラム（resolve_via指定） ---
+          - material_column: "keyword"
+            physical_column: "keyword"
+            resolve_via: "query_id"
+            status: dev
+            search_hint:
+              note: "query_id→qa_gsc_query_log.keyword。DB検索でquery_id集合を取得しbinary_scan"
+          - material_column: "url"
+            physical_column: "url"
+            resolve_via: "page_id"
+            status: dev
+          - material_column: "title"
+            physical_column: "title"
+            resolve_via: "page_id"
+            status: dev
+          - material_column: "page_type"
+            physical_column: "page_type"
+            resolve_via: "page_id"
+            status: dev
+          - material_column: "page_fetch_status"
+            physical_column: "page_fetch_status"
+            resolve_via: "page_id"
+            status: dev
+            semantics: id
+          # --- 算出カラム（virtual） ---
+          - material_column: "month"
+            physical_column: "month"
+            virtual: true
+            status: dev
+            since: "2026-08-05"
+            search_hint:
+              note: "所属月（\"YYYY-MM\"）。gsc の行は日付を持たないため、Storage が日別ファイルのループから注入した日付で算出する。keep に入れると月別に集計できる。期間の絞り込みは time で行うこと。gsc を join 右側に置くと month は null になる（T133a フォローアップで対応予定）"
+          - material_column: "ctr"
+            physical_column: "ctr"
+            virtual: true
+            status: dev
+            semantics: rate
+            search_hint:
+              note: "clicks / impressions。Material層で算出。filter は復号後の post_filter（大量行では遅い）"
+          - material_column: "position"
+            physical_column: "position"
+            virtual: true
+            status: dev
+            semantics: rate
+            search_hint:
+              note: "position_x100 / 100。Material層で算出。filter は position_x100 にリライトされ列DBスキャン可能（速い）"
+          - material_column: "position_weighted"
+            physical_column: "position_weighted"
+            virtual: true
+            status: dev
+            search_hint:
+              note: "position × impressions。Material層で算出。加重平均position計算用の素材。filter は復号後の post_filter（大量行では遅い）"
+    join:
+      key: page_id
+      cardinality: "N:M"
+      filter_required: true
+      reason: >
+        GSCは1ページに対して複数キーワード×複数日の行を持つ。
+        フィルタなしでJOINすると行数が爆発する
+        （例: 100PV × 150KW行 = 15,000行）。
+        必ずkeyword等でフィルタしてからJOINすること。
+
+  # GA4属性データ（T48）
+  ga4_age_gender:
+    dataset_id: 8
+    supports_all: false
+    decoders:
+      - loader: "column_db.ga4_age_gender"
+        decoder: null
+        fields:
+          - material_column: "age"
+            physical_column: "age_bracket"
+            type: uint8
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "年齢帯ID。0=unknown, 1=18-24, 2=25-34, 3=35-44, 4=45-54, 5=55-64, 6=65+"
+          - material_column: "gender"
+            physical_column: "gender"
+            type: uint8
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "性別ID。0=unknown, 1=male, 2=female"
+          - material_column: "sessions"
+            physical_column: "sessions"
+            type: uint32
+            nullable: false
+            status: dev
+          - material_column: "active_users"
+            physical_column: "active_users"
+            type: uint32
+            nullable: false
+            status: dev
+          # --- マスター解決カラム（resolve_via指定） ---
+          - material_column: "age_label"
+            physical_column: "age_label"
+            resolve_via: "age_bracket"
+            status: dev
+            search_hint:
+              note: "age_bracket→年齢帯ラベル（18-24, 25-34等）。固定マッピングで解決"
+          - material_column: "gender_label"
+            physical_column: "gender_label"
+            resolve_via: "gender"
+            status: dev
+            search_hint:
+              note: "gender→性別ラベル（male, female等）。固定マッピングで解決"
+
+  ga4_country:
+    dataset_id: 9
+    supports_all: false
+    decoders:
+      - loader: "column_db.ga4_country"
+        decoder: null
+        fields:
+          - material_column: "country"
+            physical_column: "country_id"
+            type: uint16
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "国コードをASCII値でuint16化。例: JP=0x4A50=19024"
+          - material_column: "sessions"
+            physical_column: "sessions"
+            type: uint32
+            nullable: false
+            status: dev
+          - material_column: "active_users"
+            physical_column: "active_users"
+            type: uint32
+            nullable: false
+            status: dev
+          # --- マスター解決カラム（resolve_via指定） ---
+          - material_column: "country_code"
+            physical_column: "country_code"
+            resolve_via: "country_id"
+            status: dev
+            search_hint:
+              note: "country_id→2文字国コード。固定マッピング（ASCII逆変換）で解決"
+
+  ga4_region:
+    dataset_id: 10
+    supports_all: false
+    decoders:
+      - loader: "column_db.ga4_region"
+        decoder: null
+        fields:
+          - material_column: "region"
+            physical_column: "region_id"
+            type: uint16
+            nullable: false
+            status: dev
+            semantics: id
+            search_hint:
+              note: "地域ID。1-47=都道府県、0=その他/海外"
+          - material_column: "sessions"
+            physical_column: "sessions"
+            type: uint32
+            nullable: false
+            status: dev
+          - material_column: "active_users"
+            physical_column: "active_users"
+            type: uint32
+            nullable: false
+            status: dev
+          # --- マスター解決カラム（resolve_via指定） ---
+          - material_column: "region_name"
+            physical_column: "region_name"
+            resolve_via: "region_id"
+            status: dev
+            search_hint:
+              note: "region_id→都道府県名（英語）。固定マッピングで解決"
+
+  # goal_x: ゴール設定用テンプレート（goal_1, goal_2, ... として使用）
+  goal_x:
+    supports_all: false
+    decoders:
+      - loader: "file_functions.get_goal_data_by_number"
+        decoder: null
+        fields:
+          - material_column: "session_index"
+            physical_column: "session_index"
+            semantics: ordinal
+          - material_column: "pv_index"
+            physical_column: "pv_index"
+            semantics: ordinal
+          - material_column: "pv_id"
+            physical_column: "pv_id"
+            semantics: id
+          - material_column: "reader_id"
+            physical_column: "reader_id"
+            semantics: id
+          - material_column: "UAos"
+            physical_column: "UAos"
+          - material_column: "UAbrowser"
+            physical_column: "UAbrowser"
+          - material_column: "language"
+            physical_column: "language"
+          - material_column: "is_reject"
+            physical_column: "is_reject"
+          - material_column: "page_id"
+            physical_column: "page_id"
+            semantics: id
+          - material_column: "url"
+            physical_column: "url"
+          - material_column: "title"
+            physical_column: "title"
+          - material_column: "access_time"
+            physical_column: "access_time"
+          - material_column: "device_id"
+            physical_column: "device_id"
+            semantics: id
+          - material_column: "version_id"
+            physical_column: "version_id"
+            semantics: id
+          - material_column: "source_id"
+            physical_column: "source_id"
+            semantics: id
+          - material_column: "utm_source"
+            physical_column: "utm_source"
+          - material_column: "source_domain"
+            physical_column: "source_domain"
+          - material_column: "medium_id"
+            physical_column: "medium_id"
+            semantics: id
+          - material_column: "utm_medium"
+            physical_column: "utm_medium"
+          - material_column: "campaign_id"
+            physical_column: "campaign_id"
+            semantics: id
+          - material_column: "utm_campaign"
+            physical_column: "utm_campaign"
+          - material_column: "session_no"
+            physical_column: "session_no"
+            semantics: ordinal
+          - material_column: "pv"
+            physical_column: "pv"
+            semantics: ordinal
+          - material_column: "speed_msec"
+            physical_column: "speed_msec"
+          - material_column: "browse_sec"
+            physical_column: "browse_sec"
+          - material_column: "is_last"
+            physical_column: "is_last"
+          - material_column: "is_newuser"
+            physical_column: "is_newuser"
+          - material_column: "is_raw_p"
+            physical_column: "is_raw_p"
+          - material_column: "is_raw_c"
+            physical_column: "is_raw_c"
+          - material_column: "is_raw_e"
+            physical_column: "is_raw_e"
+          - material_column: "version_no"
+            physical_column: "version_no"
+            semantics: ordinal
+
+  page_version:
+    dataset_id: 5
+    supports_all: false
+    decoders:
+      - loader: null
+        decoder: null
+        fields:
+          - material_column: "version_id"
+            physical_column: "version_id"
+            status: dev
+            semantics: id
+            search_hint:
+              note: "PK / JOINキー。allpv.version_idとの結合用。直接指定よりallpv JOIN page_versionを推奨"
+          - material_column: "page_id"
+            physical_column: "page_id"
+            status: dev
+            semantics: id
+            search_hint:
+              note: "ページ識別。通常はallpvでURL絞り込み→page_version JOINで取得。直接指定する場合はpage_idを事前に知っている必要がある"
+          - material_column: "device_id"
+            physical_column: "device_id"
+            status: dev
+            semantics: id
+            search_hint:
+              note: "デバイス識別（1=PC, 2=tablet, 3=SP）"
+          - material_column: "version_no"
+            physical_column: "version_no"
+            status: dev
+            semantics: ordinal
+            search_hint:
+              note: "同一page_id+device_id内の版番号。1が初版。calcでMAX()を使って最新版数を取得可能"
+          - material_column: "update_date"
+            physical_column: "update_date"
+            status: dev
+            search_hint:
+              note: "バージョン作成日。time_rangeパラメータで自動フィルタされる。特定日の変更を探す場合にeqフィルタも可能"
+          - material_column: "url"
+            physical_column: "url"
+            resolve_via: "page_id"
+            status: dev
+            search_hint:
+              note: "MASTER_RESOLVER_MAP経由。page_idからURL解決"
+          - material_column: "title"
+            physical_column: "title"
+            resolve_via: "page_id"
+            status: dev
+            search_hint:
+              note: "MASTER_RESOLVER_MAP経由。page_idからタイトル解決"
+          - material_column: "device_type"
+            physical_column: "device_type"
+            resolve_via: "device_id"
+            status: dev
+            search_hint:
+              note: "PC/SP/tablet。MASTER_RESOLVER_MAP経由"
+    join:
+      key: version_id
+      cardinality: "1:1"
+
+  # ---------------------------------------------------------------------------
+  # サマリー積分マテリアル（T102）
+  #
+  # 夜間バッチが「区切りごとの累計（積分）」を作る積分系サマリー3種を QAL から直接呼べる
+  # ようにしたもの。loader は class-qahm-db.php の安定関数（summary_days_*）を
+  # 呼ぶ（Storage は switch で直接ディスパッチ。loader 文字列は自己記述用）。
+  #
+  # 重要な性質:
+  #  - 戻り値は「指定期間の累計1セット」。date 次元を持たない（日次内訳なし）。
+  #    日次トレンドが必要なら allpv（date 次元あり）を使う。
+  #  - ID→ラベル変換は loader 側で完了済み。utm_source / utm_medium /
+  #    utm_campaign はラベル文字列が入った状態で返る → resolve_via は貼らない。
+  #  - device_id は数値ID（1=PC, 2=tablet, 3=SP）のまま返る。
+  #  - 任意期間（区切りをまたぐ期間も含む）に対応。group_by は固定（柔軟化しない）。
+  # ---------------------------------------------------------------------------
+
+  # summary_landingpage: 入口（ランディングページ）別の累計集計
+  summary_landingpage:
+    supports_all: true
+    decoders:
+      - loader: "db.summary_days_landingpages"   # ドキュメント用（Storage は switch で直接分岐）
+        decoder: null
+        fields:
+          - material_column: "page_id"
+            physical_column: "page_id"
+            type: uint32
+            status: dev
+            semantics: id
+            search_hint:
+              note: "サマリー由来。入口ページ識別。ページ別の絞り込みは page_id で行う（page_url 部分一致は未対応、必要なら allpv）"
+          - material_column: "device_id"
+            physical_column: "device_id"
+            type: uint8
+            status: dev
+            semantics: id
+            search_hint:
+              note: "サマリー由来。デバイス識別（1=PC, 2=tablet, 3=SP）。数値IDのまま。表示用ラベルは value_mappings 経由で device_type 列が自動付与される"
+            value_mappings:
+              label_column: "device_type"
+              map:
+                1: "PC"
+                2: "tablet"
+                3: "SP"
+          - material_column: "utm_source"
+            physical_column: "utm_source"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入元（ラベル文字列。loader 側でID解決済み）"
+          - material_column: "utm_medium"
+            physical_column: "utm_medium"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入メディア（ラベル文字列。loader 側でID解決済み）"
+          - material_column: "utm_campaign"
+            physical_column: "utm_campaign"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入キャンペーン（ラベル文字列。loader 側でID解決済み）"
+          - material_column: "source_domain"
+            physical_column: "source_domain"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入元ドメイン（広告トラフィックは loader 側で補完される）"
+          - material_column: "is_newuser"
+            physical_column: "is_newuser"
+            type: uint8
+            status: dev
+            search_hint:
+              note: "サマリー由来。新規ユーザーフラグ（1=新規, 0=リピート）"
+          - material_column: "second_page"
+            physical_column: "second_page"
+            type: uint32
+            status: dev
+            semantics: id
+            search_hint:
+              note: "サマリー由来。入口の次に閲覧したページID（2ページ目）。0は離脱"
+          - material_column: "is_QA"
+            physical_column: "is_QA"
+            type: uint8
+            status: dev
+            search_hint:
+              note: "サマリー由来。QAツール経由フラグ"
+          - material_column: "pv_count"
+            physical_column: "pv_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間のページビュー累計。数値範囲フィルタは post_filter"
+          - material_column: "session_count"
+            physical_column: "session_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間のセッション累計。数値範囲フィルタは post_filter"
+          - material_column: "user_count"
+            physical_column: "user_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間のユーザー累計。数値範囲フィルタは post_filter"
+          - material_column: "bounce_count"
+            physical_column: "bounce_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間の直帰数累計。数値範囲フィルタは post_filter"
+          - material_column: "session_time"
+            physical_column: "session_time"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間の滞在時間合計（秒）。数値範囲フィルタは post_filter"
+          - material_column: "title"
+            physical_column: "title"
+            status: dev
+            search_hint:
+              note: "サマリー由来。入口ページのタイトル（loader 側で page_id から復元）"
+          - material_column: "url"
+            physical_column: "url"
+            status: dev
+            search_hint:
+              note: "サマリー由来。入口ページのURL（loader 側で page_id から復元）"
+          - material_column: "wp_qa_id"
+            physical_column: "wp_qa_id"
+            status: dev
+            semantics: id
+            search_hint:
+              note: "サマリー由来。WordPress 投稿ID（loader 側で page_id から復元）"
+
+  # summary_allpage: ページ別の累計集計（ランキング用途）
+  summary_allpage:
+    supports_all: true
+    decoders:
+      - loader: "db.summary_days_allpages"   # ドキュメント用（Storage は switch で直接分岐）
+        decoder: null
+        fields:
+          - material_column: "page_id"
+            physical_column: "page_id"
+            type: uint32
+            status: dev
+            semantics: id
+            search_hint:
+              note: "サマリー由来。ページ識別。ページ別ランキングはこのマテリアル。page_url 部分一致は未対応、必要なら allpv"
+          - material_column: "device_id"
+            physical_column: "device_id"
+            type: uint8
+            status: dev
+            semantics: id
+            search_hint:
+              note: "サマリー由来。デバイス識別（1=PC, 2=tablet, 3=SP）。数値IDのまま。表示用ラベルは value_mappings 経由で device_type 列が自動付与される"
+            value_mappings:
+              label_column: "device_type"
+              map:
+                1: "PC"
+                2: "tablet"
+                3: "SP"
+          - material_column: "utm_source"
+            physical_column: "utm_source"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入元（ラベル文字列。loader 側でID解決済み）"
+          - material_column: "utm_medium"
+            physical_column: "utm_medium"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入メディア（ラベル文字列。loader 側でID解決済み）"
+          - material_column: "utm_campaign"
+            physical_column: "utm_campaign"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入キャンペーン（ラベル文字列。loader 側でID解決済み）"
+          - material_column: "source_domain"
+            physical_column: "source_domain"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入元ドメイン（広告トラフィックは loader 側で補完される）"
+          - material_column: "is_newuser"
+            physical_column: "is_newuser"
+            type: uint8
+            status: dev
+            search_hint:
+              note: "サマリー由来。新規ユーザーフラグ（1=新規, 0=リピート）"
+          - material_column: "is_QA"
+            physical_column: "is_QA"
+            type: uint8
+            status: dev
+            search_hint:
+              note: "サマリー由来。QAツール経由フラグ"
+          - material_column: "pv_count"
+            physical_column: "pv_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間のページビュー累計。数値範囲フィルタは post_filter"
+          - material_column: "user_count"
+            physical_column: "user_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間のユーザー累計。数値範囲フィルタは post_filter"
+          - material_column: "bounce_count"
+            physical_column: "bounce_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間の直帰数累計。数値範囲フィルタは post_filter"
+          - material_column: "exit_count"
+            physical_column: "exit_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間の離脱数累計。数値範囲フィルタは post_filter"
+          - material_column: "time_on_page"
+            physical_column: "time_on_page"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間の滞在時間合計（秒）。数値範囲フィルタは post_filter"
+          - material_column: "lp_count"
+            physical_column: "lp_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間に入口（ランディングページ）になった回数の累計"
+          - material_column: "title"
+            physical_column: "title"
+            status: dev
+            search_hint:
+              note: "サマリー由来。ページのタイトル（loader 側で page_id から復元）"
+          - material_column: "url"
+            physical_column: "url"
+            status: dev
+            search_hint:
+              note: "サマリー由来。ページのURL（loader 側で page_id から復元）"
+          - material_column: "wp_qa_id"
+            physical_column: "wp_qa_id"
+            status: dev
+            semantics: id
+            search_hint:
+              note: "サマリー由来。WordPress 投稿ID（loader 側で page_id から復元）"
+
+  # summary_days_access_detail: 流入元（utm 三軸）×デバイス別の累計集計
+  summary_days_access_detail:
+    supports_all: true
+    decoders:
+      - loader: "db.summary_days_access_detail"   # ドキュメント用（Storage は switch で直接分岐）
+        decoder: null
+        fields:
+          - material_column: "device_id"
+            physical_column: "device_id"
+            type: uint8
+            status: dev
+            semantics: id
+            search_hint:
+              note: "サマリー由来。デバイス識別（1=PC, 2=tablet, 3=SP）。数値IDのまま。表示用ラベルは value_mappings 経由で device_type 列が自動付与される"
+            value_mappings:
+              label_column: "device_type"
+              map:
+                1: "PC"
+                2: "tablet"
+                3: "SP"
+          - material_column: "utm_source"
+            physical_column: "utm_source"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入元（ラベル文字列。loader 側でID解決済み）"
+          - material_column: "utm_medium"
+            physical_column: "utm_medium"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入メディア（ラベル文字列。loader 側でID解決済み）"
+          - material_column: "utm_campaign"
+            physical_column: "utm_campaign"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入キャンペーン（ラベル文字列。loader 側でID解決済み）"
+          - material_column: "source_domain"
+            physical_column: "source_domain"
+            status: dev
+            search_hint:
+              note: "サマリー由来。流入元ドメイン（広告トラフィックは loader 側で補完される）"
+          - material_column: "is_newuser"
+            physical_column: "is_newuser"
+            type: uint8
+            status: dev
+            search_hint:
+              note: "サマリー由来。新規ユーザーフラグ（1=新規, 0=リピート）"
+          - material_column: "is_QA"
+            physical_column: "is_QA"
+            type: uint8
+            status: dev
+            search_hint:
+              note: "サマリー由来。QAツール経由フラグ"
+          - material_column: "pv_count"
+            physical_column: "pv_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間のページビュー累計。数値範囲フィルタは post_filter"
+          - material_column: "session_count"
+            physical_column: "session_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間のセッション累計。数値範囲フィルタは post_filter"
+          - material_column: "user_count"
+            physical_column: "user_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間のユーザー累計。数値範囲フィルタは post_filter"
+          - material_column: "bounce_count"
+            physical_column: "bounce_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間の直帰数累計。数値範囲フィルタは post_filter"
+          - material_column: "time_on_page"
+            physical_column: "time_on_page"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。指定期間の滞在時間合計（秒）。数値範囲フィルタは post_filter"
+          - material_column: "is_newuser_count"
+            physical_column: "is_newuser_count"
+            type: uint32
+            status: dev
+            search_hint:
+              note: "サマリー由来。新規ユーザー数ではない。is_newuser=1 の行では、その組（device_id×utm_source×utm_medium×utm_campaign×is_newuser×is_QA）に PV があった日の数を指定期間で累計したもの（is_newuser=0 の行は常に 0）。新規ユーザー数は is_newuser=1 の行の user_count を足す（このマテリアル固有のカラム）"
